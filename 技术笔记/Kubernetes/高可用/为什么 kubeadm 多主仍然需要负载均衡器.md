@@ -3,7 +3,7 @@
 🌙星期🌙: 星期六
 ⌚️时间⌚️: 18:20:00
 tags:
-  - kubernetes
+  - Kubernetes
   - 高可用
   - kubeadm
   - 负载均衡

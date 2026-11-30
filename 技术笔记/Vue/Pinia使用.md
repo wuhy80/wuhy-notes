@@ -3,7 +3,7 @@
 🌙星期🌙: 星期四
 ⌚️时间⌚️: 16:32:49
 tags:
-  - vue
+  - Vue
 ---
 在src/stores下面新建index.ts座位pinia的入口
 ```ts

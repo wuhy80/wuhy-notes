@@ -1,7 +1,7 @@
 ---
 tags:
   - JSX
-  - vue
+  - Vue
 ---
 
 # JSX 说明

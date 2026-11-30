@@ -3,7 +3,7 @@
 🌙星期🌙: 星期二
 ⌚️时间⌚️: 09:41:55
 tags:
-  - kubernetes
+  - Kubernetes
   - 备份
   - 恢复
   - 运维

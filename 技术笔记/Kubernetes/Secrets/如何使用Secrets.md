@@ -3,7 +3,7 @@
 🌙星期🌙: 星期一
 ⌚️时间⌚️: 09:45:53
 tags:
-  - kubernetes
+  - Kubernetes
   - secrets
   - 安全
   - 配置管理

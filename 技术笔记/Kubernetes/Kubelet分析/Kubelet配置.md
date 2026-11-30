@@ -3,7 +3,7 @@
 🌙星期🌙: 星期四
 ⌚️时间⌚️: 09:28:12
 tags:
-  - kubernetes
+  - Kubernetes
   - kubelet
   - 配置
   - 节点管理

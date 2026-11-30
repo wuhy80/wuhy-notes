@@ -3,7 +3,7 @@
 🌙星期🌙: 星期日
 ⌚️时间⌚️: 22:00:00
 tags:
-  - obsidian
+  - Obsidian
   - mermaid
   - 绘图
 ---

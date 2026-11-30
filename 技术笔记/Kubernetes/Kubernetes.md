@@ -3,7 +3,7 @@
 🌙星期🌙: 星期日
 ⌚️时间⌚️: 17:00:00
 tags:
-  - kubernetes
+  - Kubernetes
   - MOC
 aliases:
   - K8S

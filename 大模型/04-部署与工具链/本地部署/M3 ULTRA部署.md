@@ -3,11 +3,11 @@
 🌙星期🌙: 星期日
 ⌚️时间⌚️: 08:48:40
 tags:
-  - #大模型/本地部署
-  - #Apple-Silicon
-  - #MLX
-  - #Ollama
-  - #DeepSeek
+  - 大模型/本地部署
+  - Apple-Silicon
+  - MLX
+  - Ollama
+  - DeepSeek
 ---
 
 # Apple Silicon 本地部署大模型完整指南

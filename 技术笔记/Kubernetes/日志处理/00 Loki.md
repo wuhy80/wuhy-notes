@@ -3,11 +3,11 @@
 🌙星期🌙: 星期三
 ⌚️时间⌚️: 14:28:06
 tags:
-  - kubernetes
+  - Kubernetes
   - loki
   - 日志
   - sidecar
-  - golang
+  - Golang
 ---
 
 # Loki 日志收集方案

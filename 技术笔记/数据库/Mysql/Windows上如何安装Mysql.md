@@ -1,6 +1,6 @@
 ---
 tags:
-  - mysql
+  - MySQL
   - 数据库
 ---
 

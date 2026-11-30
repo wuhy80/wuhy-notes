@@ -3,6 +3,7 @@
 🌙星期🌙: 星期二
 ⌚️时间⌚️: 17:34:18
 tags: 
+  - 大模型
 ---
 > [!note] 服务器状态
 > https://status.deepseek.com/   

@@ -3,7 +3,7 @@
 🌙星期🌙: 星期五
 ⌚️时间⌚️: 15:40:13
 tags:
-  - kubernetes
+  - Kubernetes
   - k3s
   - 轻量级
   - 部署

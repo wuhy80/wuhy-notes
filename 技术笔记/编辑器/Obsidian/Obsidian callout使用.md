@@ -3,7 +3,7 @@
 🌙星期🌙: 星期二
 ⌚️时间⌚️: 09:17:00
 tags:
-  - obsidian
+  - Obsidian
   - callout
   - 样式
 ---

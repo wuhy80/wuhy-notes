@@ -3,7 +3,7 @@
 🌙星期🌙: 星期五
 ⌚️时间⌚️: 18:17:08
 tags: 
-  - mysql
+  - MySQL
   - 数据库
 ---
 为了实现 MySQL 主备复制（实时同步），可以使用 `mysqldump`（或 MySQL Shell）进行带日志坐标的全量备份，然后启用 binlog 做实时同步。`mysqlpump` 不提供与 `mysqldump --master-data` 等价的通用日志坐标选项，不能直接套用下面的复制初始化步骤。

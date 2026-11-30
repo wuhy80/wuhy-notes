@@ -3,7 +3,7 @@
 🌙星期🌙: 星期日
 ⌚️时间⌚️: 22:29:34
 tags:
-  - kubernetes
+  - Kubernetes
   - 架构
   - 高可用
   - etcd

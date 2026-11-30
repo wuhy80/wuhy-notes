@@ -3,7 +3,7 @@
 🌙星期🌙: 星期二
 ⌚️时间⌚️: 10:45:50
 tags:
-  - kubernetes
+  - Kubernetes
   - longhorn
   - 存储
   - 数据恢复

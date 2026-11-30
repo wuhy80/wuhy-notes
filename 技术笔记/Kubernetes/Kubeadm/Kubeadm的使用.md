@@ -3,7 +3,7 @@
 🌙星期🌙: 星期四
 ⌚️时间⌚️: 10:19:06
 tags:
-  - kubernetes
+  - Kubernetes
   - kubeadm
   - 集群管理
   - 节点加入

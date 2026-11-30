@@ -1,7 +1,7 @@
 ---
 tags:
   - 日志
-  - golang
+  - Golang
 ---
 
 # Log 实例封装

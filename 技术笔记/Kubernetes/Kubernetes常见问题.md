@@ -1,6 +1,6 @@
 ---
 tags:
-  - kubernetes
+  - Kubernetes
 ---
 
 

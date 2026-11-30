@@ -4,7 +4,7 @@
 ⌚️时间⌚️: 09:22:16
 url: https://golangbot.com/learn-golang-series/
 tags:
-  - golang
+  - Golang
 ---
 
 ## [Introduction](https://golangbot.com/learn-golang-series/#introduction)
