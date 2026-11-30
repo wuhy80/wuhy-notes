@@ -13,6 +13,10 @@ let loadController;
 let loading = false;
 const rawCache = new Map();
 const scriptLoads = new Map();
+const REPO_BLOB = 'https://github.com/wuhy80/wuhy-notes/blob/main/';
+// 构建期生成、仓库里没有对应源文件的页面：不给「编辑」入口，也不进相关笔记
+const GENERATED_PATHS = new Set(['index.md', '最近更新.md', '标签索引.md']);
+let tagCounts = new Map();
 
 function message(text) { status.textContent = text; status.hidden = !text; }
 function makeLink(note, label = note.title) {
@@ -59,6 +63,132 @@ function renderTree(filter = '') {
   renderNavigation(manifest, current, filter);
   activateTree();
 }
+/* ── 链接悬停预览（仅精确指针设备） ─────────────────────────────────────── */
+let previewTimer, previewTarget;
+
+function plainExcerpt(raw) {
+  return raw
+    .replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')
+    .replace(/^\s*(?:```|~~~)[\s\S]*?^\s*(?:```|~~~)\s*$/gm, ' ')
+    .replace(/%%[\s\S]*?%%/g, ' ')
+    .replace(/!\[\[[^\]]*\]\]/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[\[([^\]|]+)(?:\\?\|([^\]]*))?\]\]/g, (_, target, label) => label || target)
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s{0,3}[-*+]\s+/gm, '')
+    .replace(/^\s{0,3}>\s?/gm, '')
+    .replace(/[*_`~|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function hidePreview() {
+  clearTimeout(previewTimer);
+  const box = $('#link-preview');
+  if (box) box.hidden = true;
+}
+
+async function showPreview(anchor, note) {
+  const box = $('#link-preview');
+  if (!box) return;
+  box.replaceChildren();
+  const title = document.createElement('strong');
+  title.textContent = note.title;
+  box.append(title);
+  if ((note.tags || []).length) {
+    const tags = document.createElement('span');
+    tags.className = 'preview-tags';
+    tags.textContent = note.tags.slice(0, 4).join(' · ');
+    box.append(tags);
+  }
+  const excerpt = document.createElement('p');
+  excerpt.className = 'preview-excerpt';
+  excerpt.textContent = '读取摘要…';
+  box.append(excerpt);
+  const rect = anchor.getBoundingClientRect();
+  const width = Math.min(340, window.innerWidth - 24);
+  box.style.width = width + 'px';
+  box.style.left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)) + 'px';
+  box.style.top = (rect.bottom + 158 < window.innerHeight ? rect.bottom + 8 : Math.max(8, rect.top - 138)) + 'px';
+  box.hidden = false;
+  try {
+    const raw = await fetchRaw(note);
+    if (box.hidden) return;
+    const text = plainExcerpt(raw);
+    excerpt.textContent = text.length > 200 ? text.slice(0, 200) + '…' : (text || '（暂无摘要）');
+  } catch {
+    excerpt.textContent = '（摘要读取失败）';
+  }
+}
+
+function setupLinkPreview() {
+  if (!article || window.matchMedia('(pointer: coarse)').matches) return;
+  article.addEventListener('mouseover', event => {
+    const anchor = event.target.closest('a[href]');
+    if (!anchor || !article.contains(anchor) || previewTarget === anchor) return;
+    previewTarget = anchor;
+    clearTimeout(previewTimer);
+    const url = new URL(anchor.getAttribute('href'), location.href);
+    if (url.origin !== location.origin) { hidePreview(); return; }
+    const note = resolver.resolve(url.pathname).note;
+    if (!note || note.path === current?.path) { hidePreview(); return; }
+    previewTimer = setTimeout(() => showPreview(anchor, note), 160);
+  });
+  article.addEventListener('mouseout', event => {
+    const anchor = event.target.closest('a[href]');
+    if (!anchor) return;
+    const next = event.relatedTarget;
+    if (next && next.closest && next.closest('a[href]') === anchor) return;
+    previewTarget = null;
+    hidePreview();
+  });
+  window.addEventListener('scroll', hidePreview, { passive: true });
+  window.addEventListener('blur', hidePreview);
+}
+
+/* ── 相关笔记：链接关系 + 共享标签（按标签稀有度加权） ────────────────── */
+function relatedNotes(refs, outgoing, limit = 12) {
+  const refPaths = new Set(refs.map(note => note.path));
+  const outPaths = new Set(outgoing.map(note => note.path));
+  const currentTags = new Set((current.tags || []).map(tag => tag.toLowerCase()));
+  const section = current.path.includes('/') ? current.path.split('/')[0] : '';
+  const scored = [];
+  for (const note of manifest.notes) {
+    if (note.path === current.path || GENERATED_PATHS.has(note.path)) continue;
+    let score = 0;
+    if (refPaths.has(note.path)) score += 6;
+    if (outPaths.has(note.path)) score += 5;
+    let informative = 0;
+    for (const tag of note.tags || []) {
+      const key = tag.toLowerCase();
+      if (!currentTags.has(key)) continue;
+      const count = tagCounts.get(tag) || 1;
+      // 只把「不算太常见」的标签当作相关性依据，避免「算法」这类大标签把一切连起来
+      if (count > 60) continue;
+      informative += 1;
+      score += 3 / Math.log2(count + 2);
+    }
+    if (informative >= 2) score += Math.min(informative - 1, 3) * 0.3;
+    if (score >= 0.8) {
+      if (section && note.path.startsWith(section + '/')) score += 0.4;
+      scored.push({ note, score, informative });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score
+    || b.informative - a.informative
+    || String(b.note.updated || '').localeCompare(String(a.note.updated || '')));
+  if (scored.length) return scored.slice(0, limit).map(entry => entry.note);
+  // 没有标签、没有链接时，退回「同一子目录」的邻居，总比空着有用
+  if (!current.path.includes('/')) return [];
+  const dir = current.path.split('/').slice(0, -1).join('/');
+  return manifest.notes
+    .filter(note => note.path !== current.path && !GENERATED_PATHS.has(note.path) && note.path.split('/').slice(0, -1).join('/') === dir)
+    .sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')))
+    .slice(0, limit);
+}
+
 function renderToc() {
   const links = [...article.querySelectorAll('h2[id], h3[id]')].map(h => {
     const a = document.createElement('a');
@@ -71,11 +201,11 @@ function renderToc() {
   $('#toc-box').hidden = !links.length;
 }
 function renderBacklinks() {
-  const refs = manifest.notes.filter(note => note.links.some(target => resolver.resolve(target, note.path).note?.path === current.path));
+  const refs = manifest.notes.filter(note => !GENERATED_PATHS.has(note.path) && note.links.some(target => resolver.resolve(target, note.path).note?.path === current.path));
   $('#backlinks').replaceChildren(...refs.map(note => makeLink(note)));
   if (!refs.length) $('#backlinks').textContent = '暂无其他笔记链接到本文';
   const outgoing = current.links.map(target => resolver.resolve(target, current.path).note).filter(Boolean);
-  const related = [...new Map([...outgoing, ...refs].filter(note => note.path !== current.path).map(note => [note.path, note])).values()].slice(0, 12);
+  const related = relatedNotes(refs, outgoing);
   $('#related').replaceChildren(...related.map(note => {
     const a = makeLink(note);
     a.className = 'chip';
@@ -177,6 +307,7 @@ async function navigate() {
   const id = ++navigation;
   loadController?.abort();
   loadController = new AbortController();
+  hidePreview();
   const result = resolver.resolve(location.pathname);
   const note = result.note || (location.pathname === '/' ? manifest.notes.find(n => n.path === 'index.md') : null);
   if (!note) {
@@ -204,6 +335,8 @@ async function navigate() {
   $('#download').hidden = virtual;
   $('#download').href = rawHref(note.path);
   $('#download').download = note.path.split('/').at(-1);
+  $('#edit-link').hidden = virtual || GENERATED_PATHS.has(note.path);
+  $('#edit-link').href = REPO_BLOB + note.path.split('/').map(encodeURIComponent).join('/');
   renderTree($('#filter').value);
   if (virtual) {
     loading = false;
@@ -516,7 +649,12 @@ async function boot() {
     resolver = createResolver(manifest);
     markdown = createMarkdown(resolver);
     $('#note-count').textContent = manifest.notes.length + ' 篇';
+    tagCounts = new Map();
+    for (const note of manifest.notes) {
+      for (const tag of note.tags || []) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+    }
     renderTree();
+    setupLinkPreview();
     await navigate();
   } catch (error) { message(error.message + '，请刷新重试。'); }
 }

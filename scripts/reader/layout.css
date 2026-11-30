@@ -142,3 +142,11 @@ body.landing #toc-box,body.virtual-page #toc-box{display:none!important}
   .portal-actions{gap:12px;font-size:13px}
   .tag-index .tag-section-title{font-size:18px;margin-top:36px}
 }
+
+/* 链接悬停预览（精确指针设备；卡片不接收指针事件，不会挡住点击） */
+.link-preview{position:fixed;z-index:95;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 16px 44px rgba(20,18,14,.2);padding:12px 14px;font-size:13px;line-height:1.6;color:var(--ink-soft)}
+.link-preview strong{display:block;font-family:AlimamaShuHeiTi,var(--body);font-size:14px;color:var(--ink);margin-bottom:3px}
+.preview-tags{display:block;font-size:11px;color:var(--accent);letter-spacing:.05em;margin-bottom:6px}
+.preview-excerpt{margin:0;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+/* 正文工具条里的链接按钮与按钮同尺寸 */
+.article-tools a{font-size:12px}

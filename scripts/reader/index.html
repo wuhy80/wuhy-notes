@@ -38,6 +38,7 @@
             <button id="read-mode" aria-pressed="true">阅读</button>
             <button id="source-mode" aria-pressed="false">源码</button>
             <a id="download" download>下载 MD</a>
+            <a id="edit-link" target="_blank" rel="noopener noreferrer">在 GitHub 编辑</a>
           </div>
         </div>
         <div id="portal" class="portal" hidden></div>
@@ -67,6 +68,7 @@
       <span class="footer-links"><a href="/标签索引.html">标签索引</a><a href="/最近更新.html">最近更新</a></span>
     </footer>
   </div>
+  <div id="link-preview" class="link-preview" role="tooltip" hidden></div>
   <dialog id="search-dialog" aria-label="搜索知识库">
     <form method="dialog" class="search-head"><label for="query">搜索知识库</label><button aria-label="关闭搜索">关闭</button></form>
     <input id="query" type="search" placeholder="输入关键词，搜索标题、标签和全文…" autocomplete="off">
