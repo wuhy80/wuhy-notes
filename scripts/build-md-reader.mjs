@@ -96,6 +96,12 @@ export async function buildReader({ content, out }) {
     } else publicFiles.push(rel);
     write('notes/' + rel, bytes);
   }
+  // Wiki 形态：注入「标签索引」虚拟页。正文由阅读器按 manifest 现场渲染，
+  // 这里只负责提供路由（/标签索引.html）与一份占位 Markdown，保证 fetchRaw 可用。
+  const tagIndexPath = '标签索引.md';
+  const tagIndexBytes = Buffer.from('---\ntitle: 标签索引\n---\n\n# 标签索引\n\n按标签浏览全部笔记。\n');
+  write('notes/' + tagIndexPath, tagIndexBytes);
+  notes.push({ path: tagIndexPath, title: '标签索引', tags: [], aliases: [], updated: new Date().toISOString(), hash: hash(tagIndexBytes), url: legacyUrl(tagIndexPath), links: [] });
   write('index.json', JSON.stringify({ version: 1, revision: stamp, notes, files: publicFiles }));
   write('static/vault-meta.json', JSON.stringify({ generated: stamp, pages: meta }));
   // 生词聚合前移除旧正文，避免已删除文章继续进入词汇索引。

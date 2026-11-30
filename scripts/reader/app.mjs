@@ -68,13 +68,21 @@ function renderToc() {
     return a;
   });
   $('#toc').replaceChildren(...links);
+  $('#toc-box').hidden = !links.length;
 }
 function renderBacklinks() {
   const refs = manifest.notes.filter(note => note.links.some(target => resolver.resolve(target, note.path).note?.path === current.path));
   $('#backlinks').replaceChildren(...refs.map(note => makeLink(note)));
   if (!refs.length) $('#backlinks').textContent = '暂无其他笔记链接到本文';
   const outgoing = current.links.map(target => resolver.resolve(target, current.path).note).filter(Boolean);
-  const related = [...new Map([...outgoing, ...refs].filter(note => note.path !== current.path).map(note => [note.path, note])).values()].slice(0, 10);
+  const related = [...new Map([...outgoing, ...refs].filter(note => note.path !== current.path).map(note => [note.path, note])).values()].slice(0, 12);
+  $('#related').replaceChildren(...related.map(note => {
+    const a = makeLink(note);
+    a.className = 'chip';
+    return a;
+  }));
+  if (!related.length) $('#related').textContent = '暂无相关笔记';
+  $('#article-foot').hidden = document.body.classList.contains('landing') || document.body.classList.contains('virtual-page');
   const svg = $('#local-graph');
   svg.replaceChildren();
   const make = (tag, attributes) => {
@@ -181,18 +189,42 @@ async function navigate() {
   }
   current = note;
   document.body.classList.toggle('landing', note.path === 'index.md');
+  closeDrawer();
+  const virtual = note.path === TAG_INDEX_PATH;
+  document.body.classList.toggle('virtual-page', virtual);
   loading = true;
   currentRaw = '';
   source.querySelector('code').textContent = '';
-  document.title = note.title + ' · 格物志';
+  source.hidden = true;
+  article.hidden = false;
+  document.title = (virtual ? '标签索引' : note.title) + ' · 格物志';
   document.body.dataset.slug = note.path.replace(/\.md$/i, '');
-  $('#breadcrumb').textContent = 'Home  ›  ' + note.path.replace(/\.md$/i, '').split('/').join('  ›  ');
-  $('#metadata').textContent = (note.updated || '').slice(0, 10);
+  $('#breadcrumb').textContent = 'Home  ›  ' + (virtual ? '标签索引' : note.path.replace(/\.md$/i, '').split('/').join('  ›  '));
+  $('#metadata').textContent = virtual ? '' : (note.updated || '').slice(0, 10);
+  $('#download').hidden = virtual;
   $('#download').href = rawHref(note.path);
   $('#download').download = note.path.split('/').at(-1);
   renderTree($('#filter').value);
+  if (virtual) {
+    loading = false;
+    $('#toc-box').hidden = true;
+    $('#toc').replaceChildren();
+    renderTagIndex();
+    renderPortal();
+    message('');
+    if (location.hash) {
+      let target = null;
+      try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch { /* 保留原样的 hash */ }
+      if (target) {
+        target.closest('details')?.setAttribute('open', '');
+        target.scrollIntoView({ block: 'start' });
+      }
+    }
+    return;
+  }
   message('正在读取笔记…');
   article.replaceChildren();
+  renderPortal();
   try {
     currentRaw = await fetchRaw(note, loadController.signal);
     if (id !== navigation) return;
@@ -225,6 +257,7 @@ function changeMode(value) {
     article.hidden = true;
     source.hidden = false;
     $('#toc').replaceChildren();
+    $('#toc-box').hidden = true;
     document.dispatchEvent(new CustomEvent('nav'));
   } else {
     article.hidden = false;
@@ -277,8 +310,7 @@ document.addEventListener('click', event => {
   if (url.origin !== location.origin || !resolver || !resolver.resolve(url.pathname).note || url.pathname.startsWith('/notes/')) return;
   event.preventDefault();
   $('#search-dialog').close();
-  $('#sidebar').classList.remove('is-open');
-  $('#menu').setAttribute('aria-expanded', 'false');
+  closeDrawer();
   if (url.pathname === location.pathname && url.hash) {
     history.pushState(null, '', url);
     scrollToHash();
@@ -296,16 +328,17 @@ $('#search-toggle').addEventListener('click', openSearch);
 $('#query').addEventListener('input', () => { clearTimeout(searchTimer); searchController?.abort(); searchTimer = setTimeout(search, 180); });
 $('#search-dialog').addEventListener('close', () => searchController?.abort());
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && $('#search-dialog').open) {
-    event.preventDefault();
-    $('#search-dialog').close();
+  if (event.key === 'Escape') {
+    if ($('#search-dialog').open) {
+      event.preventDefault();
+      $('#search-dialog').close();
+    }
+    closeDrawer();
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openSearch(); }
 });
-$('#menu').addEventListener('click', () => {
-  const open = $('#sidebar').classList.toggle('is-open');
-  $('#menu').setAttribute('aria-expanded', String(open));
-});
+$('#menu').addEventListener('click', () => toggleDrawer());
+$('#drawer-backdrop').addEventListener('click', closeDrawer);
 document.documentElement.dataset.theme = document.documentElement.getAttribute('saved-theme') || 'light';
 document.addEventListener('themechange', event => {
   if (document.documentElement.dataset.theme === event.detail.theme) return;
@@ -319,6 +352,161 @@ $('#focus-mode').addEventListener('click', () => {
   const focused = document.body.classList.toggle('reader-focus');
   $('#focus-mode').setAttribute('aria-pressed', String(focused));
 });
+
+/* ── Wiki 形态：目录抽屉、首页门户、标签索引 ───────────────────────────── */
+const TAG_INDEX_PATH = '标签索引.md';
+
+function closeDrawer() {
+  $('#sidebar').classList.remove('is-open');
+  $('#menu').setAttribute('aria-expanded', 'false');
+  $('#drawer-backdrop').hidden = true;
+}
+function toggleDrawer(open = !$('#sidebar').classList.contains('is-open')) {
+  $('#sidebar').classList.toggle('is-open', open);
+  $('#menu').setAttribute('aria-expanded', String(open));
+  $('#drawer-backdrop').hidden = !open;
+}
+function tagMap() {
+  const map = new Map();
+  for (const note of manifest.notes) {
+    if (note.path === TAG_INDEX_PATH) continue;
+    for (const tag of note.tags || []) {
+      if (!map.has(tag)) map.set(tag, []);
+      map.get(tag).push(note);
+    }
+  }
+  return map;
+}
+function openRandom() {
+  const pool = manifest.notes.filter(note => note.path !== TAG_INDEX_PATH);
+  if (!pool.length) return;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  history.pushState(null, '', pick.url);
+  window.scrollTo(0, 0);
+  closeDrawer();
+  navigate();
+}
+function renderPortal() {
+  const portal = $('#portal');
+  portal.replaceChildren();
+  const landing = document.body.classList.contains('landing');
+  portal.hidden = !landing;
+  if (!landing) return;
+  const hero = document.createElement('section');
+  hero.className = 'portal-hero';
+  const kicker = document.createElement('p');
+  kicker.className = 'portal-kicker';
+  kicker.textContent = '知识库 · ' + manifest.notes.length + ' 篇笔记';
+  const searchButton = document.createElement('button');
+  searchButton.type = 'button';
+  searchButton.className = 'portal-search';
+  const label = document.createElement('span');
+  label.textContent = '搜索标题、标签与全文';
+  const kbd = document.createElement('kbd');
+  kbd.textContent = 'Ctrl K';
+  searchButton.append(label, kbd);
+  searchButton.addEventListener('click', openSearch);
+  const actions = document.createElement('p');
+  actions.className = 'portal-actions';
+  const tagLink = document.createElement('a');
+  tagLink.href = '/标签索引.html';
+  tagLink.textContent = '标签索引';
+  const recentLink = document.createElement('a');
+  recentLink.href = '/最近更新.html';
+  recentLink.textContent = '最近更新';
+  const randomButton = document.createElement('button');
+  randomButton.type = 'button';
+  randomButton.textContent = '随机一篇';
+  randomButton.addEventListener('click', openRandom);
+  actions.append(tagLink, recentLink, randomButton);
+  hero.append(kicker, searchButton, actions);
+  const cloud = document.createElement('div');
+  cloud.className = 'portal-tags';
+  const cloudTitle = document.createElement('span');
+  cloudTitle.className = 'portal-tags-title';
+  cloudTitle.textContent = '按主题浏览';
+  cloud.append(cloudTitle);
+  for (const [tag, notes] of [...tagMap()].sort((a, b) => b[1].length - a[1].length).slice(0, 18)) {
+    const a = document.createElement('a');
+    a.href = '/标签索引.html#' + encodeURIComponent('tag-' + tag);
+    a.className = 'chip';
+    a.textContent = tag;
+    const count = document.createElement('span');
+    count.className = 'cnt';
+    count.textContent = notes.length;
+    a.append(count);
+    cloud.append(a);
+  }
+  portal.append(hero, cloud);
+}
+function renderTagIndex() {
+  const entries = [...tagMap()].sort((a, b) => b[1].length - a[1].length);
+  const multi = entries.filter(([, notes]) => notes.length > 1);
+  const single = entries.filter(([, notes]) => notes.length === 1);
+  const root = document.createElement('div');
+  root.className = 'tag-index';
+  const h1 = document.createElement('h1');
+  h1.textContent = '标签索引';
+  const intro = document.createElement('p');
+  intro.className = 'tag-index-intro';
+  intro.textContent = '共 ' + entries.length + ' 个标签、' + manifest.notes.length + ' 篇笔记。点标签跳到下面的笔记列表；只对应一篇笔记的标签统一列在最后。';
+  root.append(h1, intro);
+
+  const sectionTitle = text => {
+    const h2 = document.createElement('h2');
+    h2.className = 'tag-section-title';
+    h2.textContent = text;
+    return h2;
+  };
+
+  const cloud = document.createElement('div');
+  cloud.className = 'tag-cloud';
+  for (const [tag, notes] of multi) {
+    const a = document.createElement('a');
+    a.className = 'chip';
+    a.href = '#' + encodeURIComponent('tag-' + tag);
+    a.textContent = tag;
+    const cnt = document.createElement('span');
+    cnt.className = 'cnt';
+    cnt.textContent = notes.length;
+    a.append(cnt);
+    cloud.append(a);
+  }
+  root.append(sectionTitle('标签云 · ' + multi.length), cloud);
+
+  root.append(sectionTitle('标签明细'));
+  for (const [tag, notes] of multi) {
+    const details = document.createElement('details');
+    details.className = 'tag-item';
+    details.id = 'tag-' + tag;
+    const summary = document.createElement('summary');
+    const name = document.createElement('span');
+    name.className = 'tag-name';
+    name.textContent = tag;
+    const cnt = document.createElement('span');
+    cnt.className = 'cnt';
+    cnt.textContent = notes.length;
+    summary.append(name, cnt);
+    details.append(summary);
+    const ul = document.createElement('ul');
+    for (const note of [...notes].sort((a, b) => String(b.updated || '').localeCompare(String(a.updated || '')))) {
+      const li = document.createElement('li');
+      li.append(makeLink(note));
+      ul.append(li);
+    }
+    details.append(ul);
+    root.append(details);
+  }
+
+  if (single.length) {
+    root.append(sectionTitle('单篇标签 · ' + single.length));
+    const list = document.createElement('p');
+    list.className = 'tag-single';
+    list.textContent = single.map(([tag]) => tag).join(' · ');
+    root.append(list);
+  }
+  article.replaceChildren(root);
+}
 
 async function boot() {
   try {

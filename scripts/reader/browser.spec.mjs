@@ -26,6 +26,8 @@ test('首页按需读取 MD，源码切换、目录筛选、搜索与移动端�
   expect(markdownRequests.length).toBe(1);
   await page.locator('#sections a').filter({ hasText: '技术笔记' }).click();
   await expect(page.locator('body')).not.toHaveClass(/landing/);
+  // Wiki 形态：目录在抽屉里，先打开抽屉再筛选
+  await page.locator('#menu').click();
   await page.locator('#filter').fill('奈奎斯特');
   await expect(page.locator('#tree a').first()).toBeVisible();
   await page.locator('#tree a').first().click();

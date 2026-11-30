@@ -57,3 +57,88 @@ html body.reader-focus div#quartz-root.page .center{max-width:1028px!important}
 @media(min-width:1200px){html body div#quartz-root.page div#quartz-body{grid-template-columns:clamp(220px,20vw,380px) minmax(0,1fr) clamp(200px,15vw,300px)!important}}
 @media(max-width:1199px){html body div#quartz-root.page .topbar .top-nav{display:none!important}.mobile-menu{display:block}html body div#quartz-root.page div#quartz-body{display:block!important}html body div#quartz-root.page div#quartz-body>.sidebar.left{display:none!important;top:64px!important;height:calc(100dvh - 64px)!important;padding:24px 14px 72px!important;transform:none!important;box-shadow:none!important;z-index:65!important}html body div#quartz-root.page div#quartz-body>.sidebar.left.is-open{display:block!important}html body div#quartz-root.page div#quartz-body>.sidebar.right{display:none!important}html body div#quartz-root.page .topbar{padding:0 16px}.topbar .brand{margin-right:auto}}
 @media(max-width:799px){html body div#quartz-root.page article h1.article-title{font-size:30px!important}html body div#quartz-root.page .article-tools{font-size:11px}.article-tools #breadcrumb{font-size:12px}html body div#quartz-root.page .reader-toolbar{gap:8px}.reader-toolbar kbd{display:none}html body div#quartz-root.page article .markdown-preview-view>table{font-size:14px}}
+
+/* ==========================================================================
+   Wiki 形态（2026-11-30）：默认单栏 + 目录抽屉 + 文末反向链接/相关笔记
+   所有规则挂在 body.wiki 下，用多余的类选择器压过 site-custom.scss 的旧三栏规则。
+   ========================================================================== */
+html body.wiki div#quartz-root.page div#quartz-body{display:block!important;grid-template-columns:none!important;padding-top:0!important;max-width:100%!important;min-height:0!important;column-gap:0!important}
+html body.wiki div#quartz-root.page div#quartz-body>.center{max-width:860px!important;width:auto!important;margin:0 auto!important;padding:28px 24px 72px!important}
+html body.wiki.landing div#quartz-root.page .center{max-width:980px!important;margin:0 auto!important;padding:36px 24px 80px!important}
+
+/* 左栏 → 抽屉 */
+html body.wiki div#quartz-root.page div#quartz-body>.sidebar.left{display:flex!important;flex-direction:column;position:fixed!important;top:64px!important;bottom:0!important;left:0!important;width:min(360px,92vw)!important;max-width:none!important;height:auto!important;margin:0!important;padding:20px 18px 64px!important;background:var(--paper)!important;border-right:1px solid var(--line);box-shadow:none!important;transform:translateX(-102%)!important;transition:transform .2s ease;overflow-y:auto;overscroll-behavior:contain;z-index:85!important}
+html body.wiki div#quartz-root.page div#quartz-body>.sidebar.left.is-open{transform:none!important;box-shadow:18px 0 48px color-mix(in srgb,var(--ink) 20%,transparent)!important}
+html body.wiki div#quartz-root.page div#quartz-body>.sidebar.right{display:none!important}
+/* 首页的旧规则（display:contents + 隐藏侧栏子元素）已不适用 */
+html body.wiki.landing div#quartz-root.page div#quartz-body>.sidebar.left{display:flex!important;flex-direction:column;position:fixed!important;top:64px!important;bottom:0!important;width:min(360px,92vw)!important;height:auto!important;transform:translateX(-102%)!important;border:0;box-shadow:none!important;overflow-y:auto!important}
+html body.wiki.landing div#quartz-root.page div#quartz-body>.sidebar.left.is-open{transform:none!important;box-shadow:18px 0 48px color-mix(in srgb,var(--ink) 20%,transparent)!important}
+html body.wiki.landing div#quartz-root.page .sidebar.left>:not(h2.page-title):not(.top-nav){display:block!important}
+.drawer-backdrop{position:fixed;left:0;right:0;top:64px;bottom:0;background:rgba(20,18,14,.34);z-index:80;border:0}
+.menu-button{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap;font-size:13px}
+
+/* 顶部目录按钮在窄屏也保留，品牌自动让位 */
+@media(max-width:799px){.menu-button{display:inline-flex!important}.topbar .brand{margin-right:auto}}
+
+/* 本文目录（折叠块，取代右栏） */
+.toc-box{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 16px;margin:0 0 24px;font-size:13px}
+.toc-box>summary{cursor:pointer;padding:11px 0;font-weight:700;letter-spacing:.08em;color:var(--ink-soft);font-size:13px}
+.toc-box #toc{padding:2px 0 12px}
+.toc-box #toc a{display:block;margin:7px 0;font-size:13px;color:var(--ink-soft);line-height:1.55}
+
+/* 文末：反向链接 / 相关笔记 / 关系图谱 */
+.article-foot{margin-top:64px;padding-top:26px;border-top:1px solid var(--line);font-size:14px}
+.foot-block{margin-bottom:28px}
+.foot-block:last-child{margin-bottom:0}
+#backlinks>a{display:block;margin:8px 0;font-size:14px}
+#backlinks{color:var(--ink-soft)}
+.chips,.tag-cloud{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;color:var(--ink-soft);text-decoration:none}
+.chip:hover{border-color:var(--accent);color:var(--accent-deep);text-decoration:none}
+.chip-static{border-style:dashed;color:var(--ink-faint)}
+.chip .cnt{font-size:11px;color:var(--ink-faint)}
+#local-graph{width:100%;max-width:340px;height:190px}
+
+/* 首页门户 */
+.portal{margin:4px 0 40px}
+.portal-hero{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:26px 26px 20px;margin-bottom:22px}
+.portal-kicker{margin:0 0 14px;font-size:12px;letter-spacing:.14em;color:var(--ink-faint)}
+.portal-search{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:14px 18px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink-faint);font-size:15px;text-align:left}
+.portal-search:hover{border-color:var(--accent);color:var(--ink);background:var(--accent-wash)}
+.portal-actions{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:16px 0 0;font-size:14px}
+.portal-actions button{font-size:13px;padding:3px 12px}
+.portal-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.portal-tags-title{font-size:12px;letter-spacing:.12em;color:var(--ink-faint);margin-right:4px}
+
+/* 标签索引页 */
+.tag-index-intro{color:var(--ink-soft);font-size:15px;margin:0 0 8px}
+.tag-index .tag-section-title{display:flex!important;align-items:center;gap:10px;border-left:0!important;padding-left:0!important;margin:48px 0 16px!important;font-size:20px!important}
+.tag-index .tag-section-title::before,.tag-index .tag-section-title::after{content:none!important;display:none!important}
+.tag-index .cnt{font-size:11px;color:var(--ink-faint);border:1px solid var(--line);border-radius:999px;padding:0 8px;font-weight:400}
+.tag-cloud{margin-bottom:4px}
+.tag-item{border:1px solid var(--line);border-radius:8px;background:var(--card);margin:8px 0;padding:0 14px}
+.tag-item>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;font-size:14px}
+.tag-item>summary .tag-name{font-family:var(--code);font-size:13px;color:var(--ink-soft)}
+.tag-item>ul{margin:0 0 12px;padding-left:1.3em}
+.tag-item>ul li{margin:6px 0;font-size:14px}
+.tag-single{color:var(--ink-soft);font-size:13px;line-height:1.9;margin:0}
+
+/* 虚拟页（标签索引）不显示阅读模式按钮与下载 */
+body.virtual-page #read-mode,body.virtual-page #source-mode,body.virtual-page #download{display:none!important}
+
+/* 页脚链接 */
+.footer-links{display:flex;gap:18px}
+
+/* 抽屉里的筛选框改为常驻在目录上方，而不是钉在旧左栏底部 */
+html body.wiki div#quartz-root.page #filter{position:static!important;width:100%!important;bottom:auto!important;left:auto!important;margin:0 0 14px!important}
+/* 首页与虚拟页不显示「本文目录」 */
+body.landing #toc-box,body.virtual-page #toc-box{display:none!important}
+/* 门户搜索框 */
+.portal-search kbd{margin-left:auto;font-size:11px;color:var(--ink-faint);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap}
+@media(max-width:600px){
+  .portal-hero{padding:20px 16px 16px;border-radius:12px}
+  .portal-search{font-size:14px;padding:12px 14px}
+  .portal-search kbd{display:none}
+  .portal-actions{gap:12px;font-size:13px}
+  .tag-index .tag-section-title{font-size:18px;margin-top:36px}
+}
