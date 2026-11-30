@@ -1,3 +1,8 @@
+---
+tags:
+  - Linux
+---
+
 # Ubuntu 离线安装
 仅执行 `apt-get download` 不会自动下载依赖，直接 `dpkg -i *.deb` 也不保证安装顺序。下面给出适合没有外网机器的 `apt-offline` 流程；在线机器和离线机器必须使用相同的 Ubuntu 版本、架构和软件源。
 

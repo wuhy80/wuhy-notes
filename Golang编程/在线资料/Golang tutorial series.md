@@ -3,6 +3,8 @@
 🌙星期🌙: 星期一
 ⌚️时间⌚️: 09:22:16
 url: https://golangbot.com/learn-golang-series/
+tags:
+  - golang
 ---
 
 ## [Introduction](https://golangbot.com/learn-golang-series/#introduction)

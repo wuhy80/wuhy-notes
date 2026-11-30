@@ -3,6 +3,7 @@
 🌙星期🌙: 星期二
 ⌚️时间⌚️: 10:31:12
 tags: 
+  - Ollama
 ---
 ```python
 pip install ollama

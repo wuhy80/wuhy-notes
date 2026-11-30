@@ -1,3 +1,9 @@
+---
+tags:
+  - influx
+  - 数据库
+---
+
 
 # Windows 安装与 Go 客户端示例
 

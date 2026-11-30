@@ -1,3 +1,8 @@
+---
+tags:
+  - Linux
+---
+
 
 ![Untitled.png](https://wuhy-1258420163.cos.ap-shanghai.myqcloud.com/obsidian/images/2024/04/202404092047032.png)
 

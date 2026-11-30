@@ -1,3 +1,9 @@
+---
+tags:
+  - 序列化
+  - golang
+---
+
 
 # 无法将 string 转换为 int 的问题
 https://codesahara.com/blog/golang-cannot-unmarshal-string-into-go-value-of-type-int/

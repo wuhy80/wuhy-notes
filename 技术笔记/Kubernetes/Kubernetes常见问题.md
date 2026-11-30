@@ -1,3 +1,8 @@
+---
+tags:
+  - kubernetes
+---
+
 
 ![image.png](https://wuhy-1258420163.cos.ap-shanghai.myqcloud.com/obsidian/images/2024/04/202404211346975.png)
 

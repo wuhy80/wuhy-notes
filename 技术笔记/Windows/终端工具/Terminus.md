@@ -3,6 +3,8 @@
 🌙星期🌙: 星期二
 ⌚️时间⌚️: 09:13:22
 tags: 
+  - 终端工具
+  - Windows
 ---
 ## 如何解决全屏显示的问题
 ![image.png](https://wuhy-1258420163.cos.ap-shanghai.myqcloud.com/obsidian/images/2024/group_1/202405070914120.png)

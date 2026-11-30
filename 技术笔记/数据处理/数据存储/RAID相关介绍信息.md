@@ -4,6 +4,8 @@
 ⌚️时间⌚️: 10:08:09
 tags:
   - RAID
+  - 数据存储
+  - 数据处理
 url: https://xie.infoq.cn/article/92cf3e820498c39f811a76f8b?utm_campaign=geektime_search&utm_content=geektime_search&utm_medium=geektime_search&utm_source=geektime_search&utm_term=geektime_search
 ---
 

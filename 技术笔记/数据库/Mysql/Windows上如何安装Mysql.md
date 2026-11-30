@@ -1,3 +1,9 @@
+---
+tags:
+  - mysql
+  - 数据库
+---
+
 https://dev.mysql.com/downloads/mysql/
 
 # 如何安装 MySQL

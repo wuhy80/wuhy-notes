@@ -1,3 +1,8 @@
+---
+tags:
+  - C++
+---
+
 最近一个老板付费咨询在 xp 系统运行 ffmpeg 的问题。编译环境是 Windows10，但是编译出来的 ffmpeg.exe 要在 xp 系统运行，同时需要要把 freetype2， fontconfig 两个扩展库编译进去 FFmpeg
 
 因此编译工具 只能用 vs2017 ，因为 vs2017 有 **v141_xp** 工具集，而 vs2019 已经不支持了，在官网文档[《Configuring Programs for Windows XP》](https://docs.microsoft.com/en-us/cpp/build/configuring-programs-for-windows-xp?view=msvc-170)有介绍，如下：

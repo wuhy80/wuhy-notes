@@ -1,3 +1,9 @@
+---
+tags:
+  - 序列化
+  - golang
+---
+
 https://go.dev/blog/gob
 
 ```go

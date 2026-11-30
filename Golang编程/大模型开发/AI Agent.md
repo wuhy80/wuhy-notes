@@ -3,6 +3,8 @@
 🌙星期🌙: 星期六
 ⌚️时间⌚️: 15:01:21
 tags: 
+  - 大模型开发
+  - golang
 ---
 The Rise and Potential of Large Language Model Based Agents: A Survey
 ![18e4585a5fa2225f9b2cb544a2b18a92_5e8b8393926006193c04aeaefe5a8e20_wh=793x471.png](https://wuhy-1258420163.cos.ap-shanghai.myqcloud.com/obsidian/images/2024/06/202412281501448.png)

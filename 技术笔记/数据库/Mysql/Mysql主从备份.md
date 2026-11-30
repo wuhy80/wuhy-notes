@@ -4,6 +4,7 @@
 ⌚️时间⌚️: 17:06:04
 tags:
   - mysql
+  - 数据库
 ---
 # 如何做 Mysql 的主备处理
 ## 修改 Master 的 MySQL 配置

@@ -3,6 +3,8 @@
 🌙星期🌙: 星期四
 ⌚️时间⌚️: 14:16:31
 tags: 
+  - "SQL Server"
+  - 数据库
 ---
 
 要关闭 FreeTDS 的日志记录，您需要修改 FreeTDS 的配置文件（通常是 `freetds.conf`）。以下是具体步骤：

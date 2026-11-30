@@ -1,3 +1,9 @@
+---
+tags:
+  - 组件通讯
+  - vue
+---
+
 作者：程序员阿晨  
 链接：https://www.zhihu.com/question/364616467/answer/2982611063  
 来源：知乎  

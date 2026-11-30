@@ -4,6 +4,7 @@
 ⌚️时间⌚️: 16:13:14
 tags:
   - emqx
+  - 物联网
 ---
 Yes, it is possible to configure EMQX (Erlang MQTT Broker) to use SSL for publishing data while allowing subscriptions through non-SSL connections. You can achieve this by setting up different listeners in EMQX for SSL and non-SSL connections and then using firewall rules to restrict access to the non-SSL port to internal network addresses only.
 
