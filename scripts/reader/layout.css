@@ -51,7 +51,6 @@ html body.landing div#quartz-root.page .reader-meta{display:none}
 html body.landing div#quartz-root.page .center{position:relative}
 html body.reader-focus div#quartz-root.page div#quartz-body{grid-template-columns:minmax(0,1fr)!important}
 html body.reader-focus div#quartz-root.page div#quartz-body>.sidebar{display:none!important}
-html body.reader-focus div#quartz-root.page .center{max-width:1028px!important}
 :root[saved-theme=light]{color-scheme:light}
 :root[saved-theme=dark]{color-scheme:dark}
 @media(min-width:1200px){html body div#quartz-root.page div#quartz-body{grid-template-columns:clamp(220px,20vw,380px) minmax(0,1fr) clamp(200px,15vw,300px)!important}}
@@ -150,3 +149,20 @@ body.landing #toc-box,body.virtual-page #toc-box{display:none!important}
 .preview-excerpt{margin:0;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 /* 正文工具条里的链接按钮与按钮同尺寸 */
 .article-tools a{font-size:12px}
+
+/* 宽屏模式：正文占视口 80%，左右各留 10% */
+html body.wiki.reader-focus div#quartz-root.page div#quartz-body>.center{
+  width:80vw!important;
+  max-width:80vw!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  padding-inline:28px!important;
+}
+/* 窄屏按 80% 会让正文过窄，放宽到 94% */
+@media(max-width:799px){
+  html body.wiki.reader-focus div#quartz-root.page div#quartz-body>.center{
+    width:94vw!important;
+    max-width:94vw!important;
+    padding-inline:14px!important;
+  }
+}
