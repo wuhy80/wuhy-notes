@@ -481,9 +481,11 @@ document.addEventListener('themechange', event => {
     enhanceDiagrams(article, () => id === navigation && !sourceMode).catch(error => console.warn(error));
   }
 });
+$('#focus-mode').setAttribute('aria-pressed', String(document.body.classList.contains('reader-focus')));
 $('#focus-mode').addEventListener('click', () => {
   const focused = document.body.classList.toggle('reader-focus');
   $('#focus-mode').setAttribute('aria-pressed', String(focused));
+  try { localStorage.setItem('reader-focus', focused ? '1' : '0'); } catch (e) { /* 隐私模式忽略 */ }
 });
 
 /* ── Wiki 形态：目录抽屉、首页门户、标签索引 ───────────────────────────── */

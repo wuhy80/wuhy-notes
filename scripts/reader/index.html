@@ -12,6 +12,14 @@
   <script type="module" src="/assets/app.js"></script>
 </head>
 <body class="wiki">
+  <script>
+    /* 宽屏偏好持久化：在首屏渲染前应用，避免刷新后闪回窄屏 */
+    (function () {
+      try {
+        if (localStorage.getItem('reader-focus') === '1') document.body.classList.add('reader-focus');
+      } catch (e) { /* 隐私模式忽略 */ }
+    })();
+  </script>
   <a class="skip-link" href="#article">跳到正文</a>
   <div id="quartz-root" class="page">
     <header class="topbar">
