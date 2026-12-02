@@ -85,12 +85,51 @@ html body.wiki.landing div#quartz-root.page .sidebar.left>:not(h2.page-title):no
 .toc-box #toc{padding:2px 0 12px}
 .toc-box #toc a{display:block;margin:7px 0;font-size:13px;color:var(--ink-soft);line-height:1.55}
 
-/* 文末：反向链接 / 相关笔记 / 关系图谱 */
+/* 文末：反向链接 / 相关笔记 / 关系图谱（窄屏在文末，宽屏移到右侧栏） */
+#relations-rail[hidden]{display:none!important}
+#relations-rail{padding:0 24px}
+@media(max-width:799px){#relations-rail{padding:0 20px}}
 .article-foot{margin-top:64px;padding-top:26px;border-top:1px solid var(--line);font-size:14px}
 .foot-block{margin-bottom:28px}
 .foot-block:last-child{margin-bottom:0}
 #backlinks>a{display:block;margin:8px 0;font-size:14px}
 #backlinks{color:var(--ink-soft)}
+
+/* 宽屏（≥1200px）：正文左对齐，右侧固定放反向链接 / 相关笔记 / 关系图谱 */
+@media(min-width:1200px){
+  html body.wiki:not(.landing):not(.virtual-page) div#quartz-root.page div#quartz-body{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) clamp(280px,22vw,360px)!important;
+    align-items:start!important;
+    column-gap:0!important;
+  }
+  html body.wiki:not(.landing):not(.virtual-page) div#quartz-root.page div#quartz-body>.center{
+    width:auto!important;
+    max-width:1040px!important;
+    min-width:0;
+    margin:0!important;
+    padding:28px 40px 64px 40px!important;
+  }
+  #relations-rail{
+    position:sticky;top:64px;align-self:start;
+    max-height:calc(100dvh - 64px);
+    overflow-y:auto;overscroll-behavior:contain;
+    padding:30px 22px 48px 24px;
+    border-left:1px solid var(--line);
+    background:var(--paper);
+  }
+  #relations-rail .article-foot{margin:0;padding:0;border-top:0}
+  #relations-rail .foot-block{margin-bottom:26px}
+  #relations-rail #backlinks>a{font-size:13px;margin:7px 0}
+  #relations-rail #local-graph{height:170px}
+  /* 宽屏开关：正文再放宽到填满左列 */
+  html body.wiki.reader-focus div#quartz-root.page div#quartz-body>.center{
+    width:auto!important;
+    max-width:none!important;
+    margin:0!important;
+    padding-inline:40px!important;
+  }
+}
 .chips,.tag-cloud{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13px;color:var(--ink-soft);text-decoration:none}
 .chip:hover{border-color:var(--accent);color:var(--accent-deep);text-decoration:none}
@@ -150,19 +189,13 @@ body.landing #toc-box,body.virtual-page #toc-box{display:none!important}
 /* 正文工具条里的链接按钮与按钮同尺寸 */
 .article-tools a{font-size:12px}
 
-/* 宽屏模式：正文占视口 80%，左右各留 10% */
-html body.wiki.reader-focus div#quartz-root.page div#quartz-body>.center{
-  width:80vw!important;
-  max-width:80vw!important;
-  margin-left:auto!important;
-  margin-right:auto!important;
-  padding-inline:28px!important;
-}
-/* 窄屏按 80% 会让正文过窄，放宽到 94% */
-@media(max-width:799px){
+/* 宽屏模式：窄屏下把正文放宽到整行（宽屏的右侧栏布局见上方 ≥1200px 规则） */
+@media(max-width:1199px){
   html body.wiki.reader-focus div#quartz-root.page div#quartz-body>.center{
-    width:94vw!important;
-    max-width:94vw!important;
+    width:auto!important;
+    max-width:100%!important;
+    margin:0!important;
     padding-inline:14px!important;
   }
+  #relations-rail{padding:0 14px}
 }

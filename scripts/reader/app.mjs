@@ -212,7 +212,9 @@ function renderBacklinks() {
     return a;
   }));
   if (!related.length) $('#related').textContent = '暂无相关笔记';
-  $('#article-foot').hidden = document.body.classList.contains('landing') || document.body.classList.contains('virtual-page');
+  const showFoot = !document.body.classList.contains('landing') && !document.body.classList.contains('virtual-page');
+  $('#article-foot').hidden = !showFoot;
+  $('#relations-rail').hidden = !showFoot;
   const svg = $('#local-graph');
   svg.replaceChildren();
   const make = (tag, attributes) => {
