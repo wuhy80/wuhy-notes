@@ -99,13 +99,16 @@ html body.wiki.landing div#quartz-root.page .sidebar.left>:not(h2.page-title):no
 @media(min-width:1200px){
   html body.wiki:not(.landing):not(.virtual-page) div#quartz-root.page div#quartz-body{
     display:grid!important;
-    grid-template-columns:minmax(0,1fr) clamp(280px,22vw,360px)!important;
+    /* 正文 80% / 右侧关系栏 20% */
+    grid-template-columns:minmax(0,4fr) minmax(200px,1fr)!important;
     align-items:start!important;
     column-gap:0!important;
+    /* 去掉页面左右 20px 内边距，让 80/20 对应整个视口宽度 */
+    padding-inline:0!important;
   }
   html body.wiki:not(.landing):not(.virtual-page) div#quartz-root.page div#quartz-body>.center{
     width:auto!important;
-    max-width:1040px!important;
+    max-width:none!important;
     min-width:0;
     margin:0!important;
     padding:28px 40px 64px 40px!important;
@@ -122,7 +125,7 @@ html body.wiki.landing div#quartz-root.page .sidebar.left>:not(h2.page-title):no
   #relations-rail .foot-block{margin-bottom:26px}
   #relations-rail #backlinks>a{font-size:13px;margin:7px 0}
   #relations-rail #local-graph{height:170px}
-  /* 宽屏开关：正文再放宽到填满左列 */
+  /* 宽屏开关：正文已占 80%，保持铺满左列即可 */
   html body.wiki.reader-focus div#quartz-root.page div#quartz-body>.center{
     width:auto!important;
     max-width:none!important;
