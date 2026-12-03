@@ -56,8 +56,9 @@ test('Mermaid、公式与附件可以在浏览器解析', async ({ page }) => {
   await expect(page.locator('article [data-callout="abstract"] > .callout-title').first()).toBeHidden();
   const style = await page.locator('article').evaluate(el => ({ color: getComputedStyle(document.body).backgroundColor, width: el.getBoundingClientRect().width }));
   expect(style.color).toBe('rgb(255, 255, 255)');
-  expect(style.width).toBeGreaterThan(800);
-  expect(style.width).toBeLessThan(900);
+  // 2026-12-02 起宽屏默认「正文 80% + 右侧关系栏 20%」，正文宽度随视口变化（1440 下约 1072）
+  expect(style.width).toBeGreaterThan(950);
+  expect(style.width).toBeLessThan(1250);
   await page.locator('.gz-skin-dd summary').click();
   await page.locator('button[data-gz-skin="paper"]').click();
   await expect(page.locator('html')).toHaveAttribute('data-gz-skin', 'paper');
