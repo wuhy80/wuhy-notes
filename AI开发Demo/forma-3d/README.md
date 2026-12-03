@@ -17,6 +17,12 @@ type: 演示
 | --- | --- | --- | --- | --- |
 | 轨道之环 · 太空电梯 | `space-elevator.forma` | `space-elevator.glb` | `space-elevator-1024.png` | `space-elevator.svg` |
 | 刀装工具 · 装配全景沙盘 | `knife-assembly.forma` | `knife-assembly.glb` | `knife-assembly-1024.png` | `knife-assembly.svg` |
+| 刀装工具 · 装配爆炸图 | `knife-exploded.forma` | `knife-exploded.glb` | `knife-exploded-1024.png` | `knife-exploded.svg` |
+
+站点上有两个交互页（源码在 `AI开发Demo/assets/`）：
+
+- `forma-3d.html`：`<model-viewer>` 实时预览三个模型（可拖拽/缩放），CDN 不可用时回退为内嵌四视图
+- `forma-3d-twin.html`：Three.js 把 GLB 当 CAD 底模，叠加轿厢运行、信标旋转、工序扫描与流向箭头动画
 
 坐标约定：**Z 轴向上，单位米**，两个场景都是展台比例（约 8~10 m 见方），不是真实工程尺寸。
 

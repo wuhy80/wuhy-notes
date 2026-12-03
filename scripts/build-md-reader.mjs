@@ -127,12 +127,19 @@ export async function buildReader({ content, out }) {
     const demoMap = {
       '刀装工具3D装配全景沙盘.html': 'knife-assembly.html',
       'demo-twin.html': 'cnc-twin.html',
-      'forma-3d-demos.html': 'forma-3d.html',
+      'forma-3d.html': 'forma-3d.html',
+      'forma-3d-twin.html': 'forma-3d-twin.html',
       'space-elevator.html': 'space-elevator.html',
     };
     for (const [srcName, dstName] of Object.entries(demoMap)) {
       const full = path.join(demoAssets, srcName);
       if (fs.existsSync(full)) write('static/demos/' + dstName, fs.readFileSync(full));
+    }
+    // Forma 参数化模型：交互页按相对路径加载 GLB，随页面一起发布到 /static/demos/forma-3d/
+    const formaModels = path.join(VAULT, 'AI开发Demo/forma-3d');
+    for (const name of ['space-elevator.glb', 'knife-assembly.glb', 'knife-exploded.glb']) {
+      const full = path.join(formaModels, name);
+      if (fs.existsSync(full)) write('static/demos/forma-3d/' + name, fs.readFileSync(full));
     }
   }
   write('plotly.min.js', fs.readFileSync(path.join(VAULT, 'cloudflare/plotly.min.js')));
