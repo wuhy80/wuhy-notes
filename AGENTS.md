@@ -125,6 +125,26 @@
 - 搜索优先 `rg` / `rg --files`；Windows 下注意中文路径编码。
 - 最小必要修改；**不要对整库或整篇旧笔记跑通用 Markdown formatter**——它会改坏 WikiLinks、Callout、Dataview、嵌入和硬换行。
 
+### 7.1 企业 DLP（透明加密）
+
+本机装有企业 DLP：被加密的文件头是 `%TSD-Header-###%`，按 8 KB 块补齐。触发规则是**扩展名 + 写入者**，与目录无关（2026-12-04 实测）：
+
+| 类别 | 扩展名 | 规则 |
+|---|---|---|
+| **受保护** | `.js` `.css` `.py` `.ts` `.java` | **DSH 的 write/edit 写入 = 明文**；Node / PowerShell / cmd / `Copy-Item` / `Move-Item` / `Rename-Item` 写入 = **加密** |
+| 豁免 | `.mjs` `.cjs` `.jsx` `.vue` `.json` `.md` `.txt` `.html` `.go` `.yaml` `.sh` `.cmd` `.ps1` `.scss` `.mts` `.pyw` 等 | 任何进程写都是明文 |
+
+后果：Node 在白名单，能读加密 `.js` 所以构建通常没事；但 **Go / Python 等非白名单进程读到的是密文**（浏览器会报 `Unexpected token '%'`）。`scripts/` 下几个历史 `.py` 目前就是磁盘密文（git 读到明文，仓库本身没坏），本地 `python` 无法直接执行。
+
+必须遵守：
+
+- **受保护扩展名的最终文件只用 DSH 的 write/edit 写**；不要让脚本、PowerShell、`copy`/`move` 生成或覆盖它们。修复已加密文件也用 DSH 重写（实测可恢复明文；`copy` 回去会再次加密）。
+- 自动化脚本只产出豁免扩展名（`.txt` / `.mjs` / `.json` / `.md`）；前端 JS 优先 `.mjs`，TS 用 `.mts`，Python 用 `.pyw`。
+- 非白名单静态服务必须做 **`%TSD-Header` 魔数检测 + 同名 `.txt` 回退**（参考 `D:\研究报告\server\main.go` 的 `serveAsset`）。
+- 改过受保护扩展名后、提交/构建前跑 `D:\研究报告\tools\dlpcheck.exe <目录>`，出现 `ENC` 即失败。
+- 根治需 IT：把 `node.exe` / `go.exe` / DSH 加入白名单，或豁免开发目录；或迁 WSL2（ext4 不受 DLP 覆盖）。
+- 完整实测矩阵与策略：`D:\研究报告\tools\DLP-开发指南.md`。
+
 ## 8. 操作原则
 
 - 常规操作自行处理，不必反复确认：读文件、搜索、少量 Markdown 编辑、内容整理、格式校验、差异检查。
@@ -139,4 +159,5 @@
 3. `node scripts/test-dataview-lite.mjs _site/md-reader/static/vault-meta.json _site/md-reader/notes` —— 改过 Dataview 查询或渲染器时跑（需先 `npm run reader:build`）。
 4. `node scripts/check-bilingual.mjs _site/md-reader/notes/英语学习` —— 改过双语精读必跑。
 5. 人工检查：frontmatter 分隔符成对、fenced block 成对、WikiLink 括号完整、Callout 引用符连续、表格内别名已转义、文件末尾有换行。
-6. 最后再提交推送（见第 4 节）。
+6. 动过 `.js` / `.css` / `.py` / `.ts` / `.java` 后，跑 `D:\研究报告\tools\dlpcheck.exe scripts cloudflare AI开发Demo`，确认无 `ENC`（见 7.1）。
+7. 最后再提交推送（见第 4 节）。
