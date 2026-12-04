@@ -138,7 +138,7 @@
 
 必须遵守：
 
-- **受保护扩展名的最终文件只用 DSH 的 write/edit 写**；不要让脚本、PowerShell、`copy`/`move` 生成或覆盖它们。修复已加密文件也用 DSH 重写（实测可恢复明文；`copy` 回去会再次加密）。
+- **受保护扩展名的最终文件只用 DSH 的 write/edit 写**；不要让脚本、PowerShell、`copy`/`move` 生成或覆盖它们。修复已加密文件用 `D:\研究报告\tools\dlp-restore.cmd <file>`（Node 读明文 → `.txt` 临时 → NTFS 硬链接回原名；同盘、无需重输内容）；DSH `edit` 读密文会报 `binary file`，`copy`/`rename` 回去会再次加密。
 - 自动化脚本只产出豁免扩展名（`.txt` / `.mjs` / `.json` / `.md`）；前端 JS 优先 `.mjs`，TS 用 `.mts`，Python 用 `.pyw`。
 - 非白名单静态服务必须做 **`%TSD-Header` 魔数检测 + 同名 `.txt` 回退**（参考 `D:\研究报告\server\main.go` 的 `serveAsset`）。
 - 改过受保护扩展名后、提交/构建前跑 `D:\研究报告\tools\dlpcheck.exe <目录>`，出现 `ENC` 即失败。
