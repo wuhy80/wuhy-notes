@@ -22,6 +22,8 @@ source: Palantir 官方文档
 - [[Ontology/01-核心概念/Palantir Ontology 核心概念|01 Palantir Ontology 核心概念]]
 - [[Ontology/02-资源模型/Ontology 资源模型|02 Ontology 资源模型]]
 - [[Ontology/02-资源模型/关系建模：Link、关系对象与 Object-backed Link|02 附：关系建模]]
+- [[Ontology/02-资源模型/Palantir Ontology 建模方法与规范|02 附：建模方法与规范]]
+- [[Ontology/02-资源模型/Ontology 建模校验清单|02 附：建模校验清单]]
 - [[Ontology/03-动作与函数/Actions、Functions 与写回机制|03 Actions、Functions 与写回机制]]
 - [[Ontology/04-安全治理/安全治理与权限|04 安全治理与权限]]
 - [[Ontology/05-应用开发/OSDK 与应用开发|05 OSDK 与应用开发]]
@@ -38,7 +40,7 @@ source: Palantir 官方文档
 
 - `00-总览/`：资料入口、概念地图、官方链接、公司与技术史背景。
 - `01-核心概念/`：Ontology 的定位、定义、与 Foundry/AIP/Apollo 的关系。
-- `02-资源模型/`：Object type、Link type、Interface、Shared property 等资源。
+- `02-资源模型/`：Object type、Link type、Interface、Shared property 等资源，以及建模方法、规范与校验清单。
 - `03-动作与函数/`：Actions、Functions、写回、Action log。
 - `04-安全治理/`：Ontology 权限、对象权限、动态安全、AI agent 权限边界。
 - `05-应用开发/`：OSDK、自定义应用、AIP 结合方式。

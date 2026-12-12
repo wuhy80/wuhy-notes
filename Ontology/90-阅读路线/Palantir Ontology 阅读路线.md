@@ -37,9 +37,11 @@ status: 整理中
 - [Ontologies overview](https://www.palantir.com/docs/foundry/ontologies/ontologies-overview)
 - [Object types overview](https://www.palantir.com/docs/foundry/object-link-types/object-types-overview)
 - [Link types overview](https://www.palantir.com/docs/foundry/object-link-types/link-types-overview)
-- [Interfaces overview](https://www.palantir.com/docs/foundry/interfaces/overview)
+- [Interfaces overview](https://www.palantir.com/docs/foundry/interfaces/interface-overview/)
 - [[Ontology/02-资源模型/Ontology 资源模型|02 Ontology 资源模型]]
 - [[Ontology/02-资源模型/关系建模：Link、关系对象与 Object-backed Link|02 附：关系建模]]
+- [[Ontology/02-资源模型/Palantir Ontology 建模方法与规范|02 附：建模方法与规范（设计原则、反模式、Link / Action / Function 规范）]]
+- [[Ontology/02-资源模型/Ontology 建模校验清单|02 附：建模校验清单（怎么检查模型建对了）]]
 
 重点问题：
 
