@@ -4,14 +4,14 @@ tags:
   - Palantir
   - Ontology
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-12-12
 type: MOC
 ---
 
 # MOC-Palantir-Ontology
 
 > [!abstract] 概述
-> Palantir Ontology 是本库自成体系的企业知识工程专题：`Ontology/` 目录 17 篇覆盖核心概念、资源模型、动作函数、安全治理、应用开发、实时流处理与能力全景，目录入口 [[Palantir Ontology 资料索引]] 与 [[Ontology/Ontology|Ontology 总览]] 已有完整导航；另有 `大模型/` 侧 5 篇新闻/报告提及，以及与 MCP、Agent 的方法论交叉（多用户 Agent 分析平台）。本 MOC 主要做入口整合与跨目录桥接。
+> Palantir Ontology 是本库自成体系的企业知识工程专题：`Ontology/` 目录 18 篇覆盖核心概念、资源模型、动作函数、安全治理、应用开发、实时流处理与能力全景，目录入口 [[Palantir Ontology 资料索引]] 与 [[Ontology/Ontology|Ontology 总览]] 已有完整导航；另有 `大模型/` 侧 5 篇新闻/报告提及，以及与 MCP、Agent 的方法论交叉（多用户 Agent 分析平台）。本 MOC 主要做入口整合与跨目录桥接。
 
 ## 笔记索引
 
@@ -20,6 +20,7 @@ type: MOC
 - [[Palantir Ontology 资料索引]] —— 全目录中心索引
 - [[Palantir Ontology 阅读路线]] —— 推荐阅读顺序
 - [[Palantir Ontology 架构图与界面截图]] —— 视觉参考
+- [[Palantir 技术史：从 PayPal 反欺诈到大型操作系统（视频整理）]] —— 公司与技术史背景（视频整理）
 
 ### 核心概念（`Ontology/01-核心概念/`、`00-总览/`）
 

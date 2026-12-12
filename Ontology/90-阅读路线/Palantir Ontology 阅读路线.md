@@ -4,7 +4,7 @@ tags:
   - Ontology
   - 阅读路线
 created: 2026-06-05
-updated: 2026-06-05
+updated: 2026-12-12
 status: 整理中
 ---
 
@@ -20,6 +20,7 @@ status: 整理中
 - [Platform overview](https://www.palantir.com/docs/foundry/platform-overview/overview/)
 - [AIP, Foundry, and Apollo](https://www.palantir.com/docs/foundry/architecture-center/platforms)
 - [[Ontology/01-核心概念/Palantir Ontology 核心概念|01 Palantir Ontology 核心概念]]
+- [[Ontology/00-总览/Palantir 技术史：从 PayPal 反欺诈到大型操作系统（视频整理）|背景选读：Palantir 技术史（视频整理）]]
 
 重点问题：
 

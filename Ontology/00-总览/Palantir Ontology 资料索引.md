@@ -5,7 +5,7 @@ tags:
   - Foundry
   - AIP
 created: 2026-06-05
-updated: 2026-11-19
+updated: 2026-12-12
 status: 整理中
 source: Palantir 官方文档
 ---
@@ -18,6 +18,7 @@ source: Palantir 官方文档
 ## 快速入口
 
 - [[Ontology/00-总览/Palantir Ontology 架构图与界面截图|00 Palantir Ontology 架构图与界面截图]]
+- [[Ontology/00-总览/Palantir 技术史：从 PayPal 反欺诈到大型操作系统（视频整理）|00 附：Palantir 技术史（视频整理）]]
 - [[Ontology/01-核心概念/Palantir Ontology 核心概念|01 Palantir Ontology 核心概念]]
 - [[Ontology/02-资源模型/Ontology 资源模型|02 Ontology 资源模型]]
 - [[Ontology/02-资源模型/关系建模：Link、关系对象与 Object-backed Link|02 附：关系建模]]
@@ -35,7 +36,7 @@ source: Palantir 官方文档
 
 ## 目录结构
 
-- `00-总览/`：资料入口、概念地图、官方链接。
+- `00-总览/`：资料入口、概念地图、官方链接、公司与技术史背景。
 - `01-核心概念/`：Ontology 的定位、定义、与 Foundry/AIP/Apollo 的关系。
 - `02-资源模型/`：Object type、Link type、Interface、Shared property 等资源。
 - `03-动作与函数/`：Actions、Functions、写回、Action log。

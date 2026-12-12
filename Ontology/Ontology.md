@@ -4,7 +4,7 @@ tags:
   - Ontology
   - Foundry
 created: 2026-06-05
-updated: 2026-11-19
+updated: 2026-12-12
 status: 入口
 ---
 
@@ -16,6 +16,7 @@ Palantir Ontology 资料整理入口。
 
 - [[Palantir Ontology 资料索引]]
 - [[Palantir Ontology 架构图与界面截图]]
+- [[Palantir 技术史：从 PayPal 反欺诈到大型操作系统（视频整理）]]
 - [[Palantir Ontology 核心概念]]
 - [[Ontology 资源模型]]
 - [[关系建模：Link、关系对象与 Object-backed Link]]
