@@ -135,6 +135,8 @@ export async function buildReader({ content, out }) {
       const full = path.join(demoAssets, srcName);
       if (fs.existsSync(full)) write('static/demos/' + dstName, fs.readFileSync(full));
     }
+    // 模型横评（13 道编程题）：对比台和各模型的单文件产出整目录发布到 /static/demos/arena-13/
+    copyTree(path.join(demoAssets, 'arena-13'), 'static/demos/arena-13');
     // Forma 参数化模型：交互页按相对路径加载 GLB，随页面一起发布到 /static/demos/forma-3d/
     const formaModels = path.join(VAULT, 'AI开发Demo/forma-3d');
     for (const name of ['space-elevator.glb', 'knife-assembly.glb', 'knife-exploded.glb']) {

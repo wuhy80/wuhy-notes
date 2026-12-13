@@ -8,7 +8,7 @@ tags:
   - 专题
 type: moc
 created: 2026-11-22
-updated: 2026-12-03
+updated: 2026-12-13
 status: active
 ---
 
@@ -23,6 +23,10 @@ status: active
 | 轨道之环 · 太空电梯 3D 模型 | <https://wuhy-notes.pages.dev/static/demos/space-elevator.html> | `assets/space-elevator.html` |
 | Forma 参数化沙盘（太空电梯 + 刀装工具 + 爆炸图） | <https://wuhy-notes.pages.dev/static/demos/forma-3d.html> | `assets/forma-3d.html` |
 | Forma 3D 孪生（CAD 底模 + 实时动画） | <https://wuhy-notes.pages.dev/static/demos/forma-3d-twin.html> | `assets/forma-3d-twin.html` |
+| 13 道编程题横评 · 模型对比台 | <https://wuhy-notes.pages.dev/static/demos/arena-13/> | `assets/arena-13/index.html` |
+
+> [!note] 模型对比台
+> 2026-12 横评的产物：13 道题，每个模型一个子目录（现有 GLM-5.4，`deepseek-flash/` 留给后续），左右方向键切题，各模型的单文件产出并排原样运行。题目、视频数据和加入新模型的方法见 [[2026-12 GPT-5.3-Codex 对 GPT-6.3-Astra（13 道编程题）]]。
 
 > [!note] 两种 Demo 的区别
 > 前三个是 Three.js 手写场景（带交互与动画）；Forma 系列是**参数化建模**产物——声明式脚本生成水密网格、GLB 模型、四视图渲染和 SVG 工程图，源码在 `forma-3d/`，可用 `npx forma-3d` 复现。`forma-3d.html` 用 `<model-viewer>` 提供可拖拽的实时预览，`forma-3d-twin.html` 把同一批 GLB 接进 Three.js，叠加轿厢运行、信标旋转、工序扫描与流向箭头动画。
