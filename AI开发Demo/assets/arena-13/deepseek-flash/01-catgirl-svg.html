@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>骑自行车的猫娘</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe6ff; }
+  svg { display: block; width: 100vw; height: 100vh; }
+  .spin { transform-box: view-box; transform-origin: center; animation: spin 1s linear infinite; }
+  #w1.spin { transform-origin: 540px 560px; animation-duration: .9s; }
+  #w2.spin { transform-origin: 800px 560px; animation-duration: .9s; }
+  #crank { transform-origin: 668px 505px; transform-box: view-box; animation: spin 1.8s linear infinite; }
+  #legA { transform-origin: 626px 432px; transform-box: view-box; animation: pedalA 1.8s ease-in-out infinite; }
+  #legB { transform-origin: 626px 432px; transform-box: view-box; animation: pedalB 1.8s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pedalA { 0%,100% { transform: rotate(-14deg); } 50% { transform: rotate(16deg); } }
+  @keyframes pedalB { 0%,100% { transform: rotate(16deg); } 50% { transform: rotate(-14deg); } }
+  #hairBack { transform-origin: 690px 250px; transform-box: view-box; animation: hairSway 2.4s ease-in-out infinite alternate; }
+  #hairStrand1 { transform-origin: 680px 230px; transform-box: view-box; animation: hairSway2 2.1s ease-in-out infinite alternate; }
+  #hairStrand2 { transform-origin: 670px 250px; transform-box: view-box; animation: hairSway3 2.7s ease-in-out infinite alternate; }
+  @keyframes hairSway { 0% { transform: rotate(-3deg) skewX(2deg); } 100% { transform: rotate(4deg) skewX(-3deg); } }
+  @keyframes hairSway2 { 0% { transform: rotate(-5deg); } 100% { transform: rotate(6deg); } }
+  @keyframes hairSway3 { 0% { transform: rotate(4deg); } 100% { transform: rotate(-5deg); } }
+  #tail { transform-origin: 600px 430px; transform-box: view-box; animation: tailSway 1.8s ease-in-out infinite alternate; }
+  @keyframes tailSway { 0% { transform: rotate(-8deg); } 100% { transform: rotate(10deg); } }
+  #clouds { animation: clouds 46s linear infinite; }
+  @keyframes clouds { from { transform: translateX(0); } to { transform: translateX(-1280px); } }
+  #hills { animation: hills 40s linear infinite; }
+  @keyframes hills { from { transform: translateX(0); } to { transform: translateX(-1280px); } }
+  #trees { animation: trees 9s linear infinite; }
+  @keyframes trees { from { transform: translateX(0); } to { transform: translateX(-1280px); } }
+  #roadDashes { animation: dashes 1.3s linear infinite; }
+  @keyframes dashes { from { transform: translateX(0); } to { transform: translateX(-160px); } }
+  #guard { animation: guard 3.2s linear infinite; }
+  @keyframes guard { from { transform: translateX(0); } to { transform: translateX(-160px); } }
+  #bob { animation: bob 0.9s ease-in-out infinite alternate; }
+  @keyframes bob { 0% { transform: translateY(0); } 100% { transform: translateY(-5px); } }
+  .blink { animation: blink 4.6s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  #petals path { animation: petal 7s linear infinite; opacity: 0; }
+  @keyframes petal { 0% { transform: translate(0,0) rotate(0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translate(-120px, 90px) rotate(240deg); opacity: 0; } }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" role="img" aria-label="骑自行车的猫娘">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fb6f5"/><stop offset=".55" stop-color="#cfe4ff"/><stop offset="1" stop-color="#ffe1ea"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ec8ee"/><stop offset="1" stop-color="#4aa3d8"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b6472"/><stop offset="1" stop-color="#3c4350"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4b6bff"/><stop offset=".5" stop-color="#9a5cff"/><stop offset="1" stop-color="#ff6fb5"/>
+    </linearGradient>
+    <linearGradient id="tailG" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff9bd2"/><stop offset=".45" stop-color="#b07cff"/><stop offset="1" stop-color="#6a7cff"/>
+    </linearGradient>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7eb6"/><stop offset="1" stop-color="#7a5cff"/>
+    </linearGradient>
+    <linearGradient id="legs" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2f4a"/><stop offset="1" stop-color="#1b1e33"/>
+    </linearGradient>
+    <radialGradient id="cheek" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ff8fb0" stop-opacity=".75"/><stop offset="1" stop-color="#ff8fb0" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
+    <g id="cloud">
+      <ellipse cx="0" cy="0" rx="90" ry="32" fill="#fff" opacity=".9"/>
+      <ellipse cx="-52" cy="10" rx="58" ry="24" fill="#fff" opacity=".9"/>
+      <ellipse cx="54" cy="12" rx="66" ry="26" fill="#fff" opacity=".9"/>
+    </g>
+    <g id="tree">
+      <rect x="-6" y="-52" width="12" height="70" rx="4" fill="#8a6a4f"/>
+      <circle cx="0" cy="-78" r="46" fill="#6ec27c"/><circle cx="-30" cy="-58" r="32" fill="#57b16a"/>
+      <circle cx="30" cy="-56" r="34" fill="#7bd18d"/><circle cx="0" cy="-104" r="30" fill="#8adf9b"/>
+    </g>
+    <g id="dash"><rect x="0" y="628" width="80" height="9" rx="4" fill="#ffd76e"/></g>
+    <g id="gtree"><path d="M0 470 L60 380 L120 470 Z" fill="#8fd6a3"/></g>
+  </defs>
+
+  <!-- sky -->
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <circle cx="1060" cy="140" r="72" fill="#fff3b8" opacity=".9"/>
+  <circle cx="1060" cy="140" r="120" fill="#fff3b8" opacity=".25" filter="url(#soft)"/>
+
+  <!-- clouds looping -->
+  <g id="clouds">
+    <use href="#cloud" transform="translate(180 130)"/>
+    <use href="#cloud" transform="translate(620 90) scale(.8)"/>
+    <use href="#cloud" transform="translate(1040 180) scale(1.1)"/>
+    <use href="#cloud" transform="translate(1460 130)"/>
+    <use href="#cloud" transform="translate(1900 90) scale(.8)"/>
+    <use href="#cloud" transform="translate(2320 180) scale(1.1)"/>
+  </g>
+
+  <!-- distant sea + hills looping -->
+  <rect x="0" y="382" width="1280" height="120" fill="url(#sea)"/>
+  <g id="hills">
+    <path d="M0 390 Q90 300 190 360 Q270 300 360 380 Q450 310 540 372 Q640 290 740 370 Q830 300 930 382 Q1030 300 1130 370 Q1200 320 1280 390 L1280 450 L0 450 Z" fill="#9fb7d6" opacity=".85"/>
+    <path d="M1280 390 Q1370 300 1470 360 Q1550 300 1640 380 Q1730 310 1820 372 Q1920 290 2020 370 Q2110 300 2210 382 Q2310 300 2410 370 Q2480 320 2560 390 L2560 450 L1280 450 Z" fill="#9fb7d6" opacity=".85"/>
+  </g>
+  <path d="M0 470 Q160 440 340 468 T700 470 T1040 466 T1280 470 L1280 560 L0 560 Z" fill="#8ecf99"/>
+
+  <!-- mid ground trees looping -->
+  <g id="trees">
+    <use href="#tree" transform="translate(80 520)"/>
+    <use href="#tree" transform="translate(360 510) scale(.85)"/>
+    <use href="#tree" transform="translate(560 524)"/>
+    <use href="#tree" transform="translate(880 512) scale(.9)"/>
+    <use href="#tree" transform="translate(1180 520)"/>
+    <use href="#tree" transform="translate(1360 520)"/>
+    <use href="#tree" transform="translate(1640 510) scale(.85)"/>
+    <use href="#tree" transform="translate(1840 524)"/>
+    <use href="#tree" transform="translate(2160 512) scale(.9)"/>
+    <use href="#tree" transform="translate(2460 520)"/>
+  </g>
+
+  <!-- road -->
+  <rect x="0" y="548" width="1280" height="172" fill="url(#road)"/>
+  <rect x="0" y="548" width="1280" height="6" fill="#8e96a6"/>
+  <rect x="0" y="694" width="1280" height="26" fill="#2e3440"/>
+  <g id="guard">
+    <rect x="0" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="160" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="320" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="480" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="640" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="800" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="960" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="1120" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="1280" y="500" width="160" height="8" fill="#e9edf5"/>
+    <rect x="1440" y="500" width="160" height="8" fill="#e9edf5"/>
+    <g fill="#cfd6e4">
+      <rect x="70" y="500" width="10" height="30"/><rect x="230" y="500" width="10" height="30"/><rect x="390" y="500" width="10" height="30"/>
+      <rect x="550" y="500" width="10" height="30"/><rect x="710" y="500" width="10" height="30"/><rect x="870" y="500" width="10" height="30"/>
+      <rect x="1030" y="500" width="10" height="30"/><rect x="1190" y="500" width="10" height="30"/><rect x="1350" y="500" width="10" height="30"/>
+      <rect x="1510" y="500" width="10" height="30"/>
+    </g>
+  </g>
+  <g id="roadDashes">
+    <use href="#dash" transform="translate(0 0)"/><use href="#dash" transform="translate(160 0)"/><use href="#dash" transform="translate(320 0)"/>
+    <use href="#dash" transform="translate(480 0)"/><use href="#dash" transform="translate(640 0)"/><use href="#dash" transform="translate(800 0)"/>
+    <use href="#dash" transform="translate(960 0)"/><use href="#dash" transform="translate(1120 0)"/><use href="#dash" transform="translate(1280 0)"/>
+    <use href="#dash" transform="translate(1440 0)"/>
+  </g>
+
+  <!-- flowers on grass -->
+  <g opacity=".9">
+    <circle cx="150" cy="540" r="6" fill="#ff9ec7"/><circle cx="168" cy="548" r="4" fill="#fff3b8"/>
+    <circle cx="980" cy="536" r="6" fill="#fff3b8"/><circle cx="996" cy="546" r="4" fill="#ff9ec7"/>
+    <circle cx="1160" cy="542" r="5" fill="#ff9ec7"/>
+  </g>
+
+  <!-- bicycle + rider -->
+  <g id="bob">
+    <!-- shadow -->
+    <ellipse cx="670" cy="648" rx="190" ry="14" fill="#1b1e33" opacity=".28"/>
+
+    <!-- wheels -->
+    <g id="w1" class="spin">
+      <circle cx="540" cy="560" r="82" fill="none" stroke="#242a3d" stroke-width="12"/>
+      <circle cx="540" cy="560" r="72" fill="none" stroke="#c9d2e6" stroke-width="3"/>
+      <g stroke="#e6ecf8" stroke-width="2.5">
+        <line x1="540" y1="486" x2="540" y2="634"/><line x1="466" y1="560" x2="614" y2="560"/>
+        <line x1="488" y1="508" x2="592" y2="612"/><line x1="592" y1="508" x2="488" y2="612"/>
+        <line x1="514" y1="490" x2="566" y2="630"/><line x1="490" y1="514" x2="630" y2="566"/>
+      </g>
+      <circle cx="540" cy="560" r="10" fill="#7a5cff"/>
+    </g>
+    <g id="w2" class="spin">
+      <circle cx="800" cy="560" r="82" fill="none" stroke="#242a3d" stroke-width="12"/>
+      <circle cx="800" cy="560" r="72" fill="none" stroke="#c9d2e6" stroke-width="3"/>
+      <g stroke="#e6ecf8" stroke-width="2.5">
+        <line x1="800" y1="486" x2="800" y2="634"/><line x1="726" y1="560" x2="874" y2="560"/>
+        <line x1="748" y1="508" x2="852" y2="612"/><line x1="852" y1="508" x2="748" y2="612"/>
+        <line x1="774" y1="490" x2="826" y2="630"/><line x1="750" y1="514" x2="890" y2="566"/>
+      </g>
+      <circle cx="800" cy="560" r="10" fill="#7a5cff"/>
+    </g>
+
+    <!-- frame -->
+    <g stroke="url(#frame)" stroke-width="11" stroke-linecap="round" fill="none">
+      <path d="M540 560 L668 505 L790 492 L800 560"/>
+      <path d="M668 505 L640 430"/>
+      <path d="M640 430 L790 492"/>
+      <path d="M790 492 L812 420"/>
+    </g>
+    <path d="M812 420 Q840 400 860 412 L852 424" stroke="#242a3d" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <!-- seat -->
+    <path d="M608 424 Q638 412 668 424 Q640 438 608 424 Z" fill="#2a2f45"/>
+    <!-- chain -->
+    <circle cx="668" cy="505" r="28" fill="none" stroke="#c9d2e6" stroke-width="3"/>
+    <path d="M668 477 L800 520 M668 533 L800 600" stroke="#9aa4ba" stroke-width="2.5"/>
+    <!-- basket -->
+    <g transform="translate(852 430)">
+      <path d="M0 0 L86 0 L74 46 L12 46 Z" fill="#c99a63" stroke="#8a6236" stroke-width="3"/>
+      <path d="M8 14 L80 14 M10 30 L78 30" stroke="#8a6236" stroke-width="2"/>
+      <circle cx="28" cy="-6" r="10" fill="#ff9ec7"/><circle cx="28" cy="-6" r="4" fill="#fff3b8"/>
+      <circle cx="52" cy="-12" r="11" fill="#fff3b8"/><circle cx="52" cy="-12" r="4" fill="#ffb347"/>
+      <circle cx="70" cy="-4" r="9" fill="#a5e3ff"/><circle cx="70" cy="-4" r="4" fill="#fff"/>
+      <path d="M28 4 Q30 14 30 18 M52 0 Q52 12 50 18 M70 6 L68 18" stroke="#3f8f55" stroke-width="2.5" fill="none"/>
+    </g>
+
+    <!-- far leg (behind) -->
+    <g id="legB">
+      <path d="M626 432 Q668 464 676 500 Q676 520 660 528" stroke="url(#legs)" stroke-width="24" fill="none" stroke-linecap="round"/>
+      <path d="M652 522 L692 532" stroke="#ff7eb6" stroke-width="14" stroke-linecap="round"/>
+    </g>
+
+    <!-- tail: fluffy, swishing, drawn outside hair so visible -->
+    <g id="tail">
+      <path d="M606 428 C540 420 500 380 470 372 C440 364 410 380 400 408 C390 436 410 462 442 462 C470 462 486 444 500 440 C520 452 556 474 600 470 Z" fill="url(#tailG)" stroke="#fff" stroke-width="4"/>
+      <path d="M470 372 C452 384 440 392 430 404 C442 400 454 396 462 384 Z" fill="#fff" opacity=".55"/>
+      <path d="M500 440 C492 448 486 456 476 460 C494 464 512 462 520 452 Z" fill="#fff" opacity=".4"/>
+      <path d="M430 414 C446 420 470 430 492 434 M420 400 C436 402 456 408 470 416" stroke="#fff" stroke-width="3" fill="none" opacity=".45" stroke-linecap="round"/>
+    </g>
+
+    <!-- torso -->
+    <path d="M612 436 Q650 360 712 344 Q742 362 742 404 Q720 452 664 458 Z" fill="#fff" stroke="#d8def0" stroke-width="3"/>
+    <path d="M690 360 Q712 344 736 352 L748 390 Q722 402 702 392 Z" fill="#ff7eb6" opacity=".9"/>
+    <path d="M640 438 Q668 448 696 430" stroke="#ff7eb6" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <!-- near arm to handlebar -->
+    <path d="M716 360 Q766 384 806 412" stroke="#fff" stroke-width="26" fill="none" stroke-linecap="round"/>
+    <path d="M716 360 Q766 384 806 412" stroke="#d8def0" stroke-width="3" fill="none" stroke-linecap="round" transform="translate(0 12)"/>
+    <circle cx="812" cy="416" r="14" fill="#ffe2cf"/>
+
+    <!-- near leg -->
+    <g id="legA">
+      <path d="M626 432 Q684 460 696 498 Q698 520 680 530" stroke="#3a3f63" stroke-width="26" fill="none" stroke-linecap="round"/>
+      <path d="M672 524 L714 532" stroke="#ff9ec7" stroke-width="15" stroke-linecap="round"/>
+    </g>
+    <!-- crank -->
+    <g id="crank">
+      <line x1="668" y1="505" x2="696" y2="524" stroke="#242a3d" stroke-width="8" stroke-linecap="round"/>
+      <line x1="668" y1="505" x2="640" y2="486" stroke="#242a3d" stroke-width="8" stroke-linecap="round"/>
+      <rect x="688" y="518" width="30" height="10" rx="4" fill="#242a3d"/>
+      <rect x="622" y="478" width="30" height="10" rx="4" fill="#242a3d"/>
+      <circle cx="668" cy="505" r="12" fill="#ff7eb6"/>
+    </g>
+
+    <!-- head + hair -->
+    <g id="head">
+      <!-- long wavy hair behind -->
+      <g id="hairBack">
+        <path d="M690 188 C620 192 566 240 540 300 C520 346 520 404 548 446 C560 430 566 412 574 404 C570 436 584 464 610 476 C606 450 612 424 628 408 C642 432 664 448 692 452 C672 420 668 388 680 356 C696 366 722 362 740 346 C716 338 700 318 700 288 C720 272 734 244 726 214 C714 194 702 188 690 188 Z" fill="url(#hair)" stroke="#fff" stroke-width="3"/>
+        <path d="M600 250 C574 300 566 360 584 412" stroke="#fff" stroke-width="5" fill="none" opacity=".45" stroke-linecap="round"/>
+        <path d="M640 230 C606 286 600 350 618 400" stroke="#fff" stroke-width="4" fill="none" opacity=".35" stroke-linecap="round"/>
+        <path d="M676 214 C640 262 640 330 656 380" stroke="#fff" stroke-width="4" fill="none" opacity=".3" stroke-linecap="round"/>
+      </g>
+      <!-- front strands -->
+      <g id="hairStrand1">
+        <path d="M652 232 C620 280 610 340 630 396 C644 366 652 330 666 300 Z" fill="#9a5cff" opacity=".9"/>
+      </g>
+      <g id="hairStrand2">
+        <path d="M706 330 C690 372 690 410 710 442 C722 410 722 370 726 342 Z" fill="#ff6fb5" opacity=".85"/>
+      </g>
+      <!-- neck -->
+      <path d="M694 316 L716 336 L704 356 L682 336 Z" fill="#ffe2cf"/>
+      <!-- ears -->
+      <path d="M666 196 L678 138 L720 184 Z" fill="url(#hair)" stroke="#fff" stroke-width="3"/>
+      <path d="M682 184 L688 158 L706 182 Z" fill="#ffb3d2"/>
+      <path d="M726 184 L770 140 L778 200 Z" fill="url(#hair)" stroke="#fff" stroke-width="3"/>
+      <path d="M748 186 L764 162 L764 190 Z" fill="#ffb3d2"/>
+      <!-- face (3/4, both eyes visible) -->
+      <ellipse cx="716" cy="258" rx="66" ry="74" fill="#ffe9d9"/>
+      <!-- bangs -->
+      <path d="M650 250 C650 190 700 168 748 180 C780 190 792 220 786 252 C770 236 756 226 744 216 C748 238 744 256 734 270 C726 244 712 226 696 216 C692 238 684 252 672 260 C664 248 656 246 650 250 Z" fill="url(#hair)" stroke="#fff" stroke-width="3"/>
+      <!-- eyes -->
+      <g class="blink">
+        <ellipse cx="690" cy="268" rx="16" ry="20" fill="#fff"/>
+        <ellipse cx="690" cy="269" rx="11" ry="15" fill="#e23c4b"/>
+        <ellipse cx="690" cy="270" rx="5" ry="7" fill="#4a0d14"/>
+        <circle cx="686" cy="263" r="4" fill="#fff"/>
+        <path d="M674 258 Q690 248 706 258" stroke="#3a2340" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <ellipse cx="746" cy="266" rx="15" ry="19" fill="#fff"/>
+        <ellipse cx="746" cy="267" rx="10" ry="14" fill="#f0b429"/>
+        <ellipse cx="746" cy="268" rx="5" ry="7" fill="#5c3a00"/>
+        <circle cx="742" cy="261" r="4" fill="#fff"/>
+        <path d="M732 256 Q746 246 760 256" stroke="#3a2340" stroke-width="4" fill="none" stroke-linecap="round"/>
+      </g>
+      <!-- blush + mouth -->
+      <ellipse cx="672" cy="294" rx="14" ry="8" fill="url(#cheek)"/>
+      <ellipse cx="764" cy="292" rx="13" ry="8" fill="url(#cheek)"/>
+      <path d="M712 304 Q722 314 732 304" stroke="#c9516e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+      <path d="M712 304 Q722 300 732 304" stroke="#c9516e" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>
+    </g>
+  </g>
+
+  <!-- drifting petals -->
+  <g id="petals">
+    <path d="M300 180 q10 -12 22 -6 q-8 14 -22 6 Z" fill="#ffb3d2"/>
+    <path d="M420 120 q10 -12 22 -6 q-8 14 -22 6 Z" fill="#fff3b8" style="animation-delay:-2.2s"/>
+    <path d="M980 220 q10 -12 22 -6 q-8 14 -22 6 Z" fill="#ffb3d2" style="animation-delay:-4s"/>
+    <path d="M1120 160 q10 -12 22 -6 q-8 14 -22 6 Z" fill="#fff" style="animation-delay:-5.4s"/>
+    <path d="M760 150 q10 -12 22 -6 q-8 14 -22 6 Z" fill="#ffb3d2" style="animation-delay:-1.2s"/>
+  </g>
+</svg>
+</body>
+</html>

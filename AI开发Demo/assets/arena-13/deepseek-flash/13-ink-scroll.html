@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>水墨山水长卷</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1a15; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function () {
+  "use strict";
+  var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W, H, DPR;
+  function resize() { DPR = Math.min(window.devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight; canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); }
+  window.addEventListener("resize", resize); resize();
+  var VW = 1280, VH = 720, TAU = Math.PI * 2;
+  var P = 1920; // seamless period of the world tile
+  var SCROLL_SPEED = 24; // px / s, content moves to the right
+
+  // ---------- deterministic random ----------
+  function rng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+  // ---------- periodic mountain ridges ----------
+  function ridge(layer, x) {
+    var u = x / P * TAU;
+    if (layer === 0) {
+      var h = 130 * Math.pow(0.5 + 0.5 * Math.sin(3 * u + 0.4), 1.5) + 72 * Math.pow(0.5 + 0.5 * Math.sin(5 * u + 2.1), 1.3) + 36 * Math.pow(0.5 + 0.5 * Math.sin(8 * u + 4.0), 1.2);
+      return 372 - h;
+    }
+    if (layer === 1) {
+      var h2 = 150 * Math.pow(0.5 + 0.5 * Math.sin(2 * u + 1.2), 1.8) + 88 * Math.pow(0.5 + 0.5 * Math.sin(4 * u + 3.3), 1.5) + 40 * Math.pow(0.5 + 0.5 * Math.sin(7 * u + 0.7), 1.4);
+      return 468 - h2;
+    }
+    var h3 = 70 * Math.pow(0.5 + 0.5 * Math.sin(3 * u + 2.6), 1.6) + 46 * Math.pow(0.5 + 0.5 * Math.sin(6 * u + 1.1), 1.5);
+    return 610 - h3 * 0.7;
+  }
+
+  // ---------- build the seamless tile ----------
+  var tile = document.createElement("canvas"); tile.width = P; tile.height = VH;
+  var tg = tile.getContext("2d");
+  function buildTile() {
+    var r = rng(20261214);
+    // aged paper base
+    tg.fillStyle = "#efe6d2"; tg.fillRect(0, 0, P, VH);
+    var pg = tg.createLinearGradient(0, 0, 0, VH);
+    pg.addColorStop(0, "rgba(255,252,240,.55)"); pg.addColorStop(0.5, "rgba(239,230,210,.1)"); pg.addColorStop(1, "rgba(196,178,146,.35)");
+    tg.fillStyle = pg; tg.fillRect(0, 0, P, VH);
+    // paper fibers & speckles
+    for (var i = 0; i < 2600; i++) {
+      var fx = r() * P, fy = r() * VH;
+      tg.fillStyle = "rgba(" + (r() < 0.5 ? "120,100,70" : "255,250,238") + "," + (0.03 + r() * 0.06) + ")";
+      if (r() < 0.25) tg.fillRect(fx, fy, 1 + r() * 10, 1);
+      else tg.fillRect(fx, fy, 1 + r() * 2, 1 + r() * 2);
+    }
+    // ---- far mountains (light wash) ----
+    drawRidgeFill(0, [126, 140, 152], 0.36, 640);
+    softRidgeEdge(0, "rgba(84,96,112,.28)", 2);
+    // mist between far & mid
+    mistBand(tg, 386, 60, 0.5, 11);
+    // ---- middle mountains ----
+    drawRidgeFill(1, [58, 66, 80], 0.72, 660);
+    softRidgeEdge(1, "rgba(24,28,38,.62)", 3);
+    // cun strokes & texture on middle mountains
+    for (var x = 0; x < P; x += 11) {
+      var top = ridge(1, x);
+      var slope = ridge(1, x + 6) - ridge(1, x - 6);
+      var n = 2 + ((r() * 3) | 0);
+      for (var k = 0; k < n; k++) {
+        var sy = top + 8 + r() * 74;
+        if (sy > 590) continue;
+        var len = 9 + r() * 20;
+        tg.strokeStyle = "rgba(" + (26 + r() * 12) + "," + (30 + r() * 12) + "," + (40 + r() * 12) + "," + (0.10 + r() * 0.2) + ")";
+        tg.lineWidth = 1 + r() * 1.6; tg.lineCap = "round";
+        tg.beginPath(); tg.moveTo(x + (r() - 0.5) * 8, sy);
+        tg.quadraticCurveTo(x - slope * 0.35 + (r() - 0.5) * 8, sy + len * 0.5, x - slope * 0.7 + (r() - 0.5) * 12, sy + len);
+        tg.stroke();
+      }
+    }
+    // pine-like tree clusters on middle ridge
+    for (var tx = 120; tx < P; tx += 220 + r() * 120) {
+      var ty = ridge(1, tx) + 6;
+      if (ty > 520) continue;
+      drawPine(tg, tx, ty, 0.55 + r() * 0.25, 0.65);
+    }
+    // mist band before river
+    mistBand(tg, 452, 88, 0.82, 23);
+    // ---- river surface ----
+    var rg = tg.createLinearGradient(0, 460, 0, 640);
+    rg.addColorStop(0, "rgba(232,226,210,.9)"); rg.addColorStop(0.4, "rgba(214,210,198,.75)"); rg.addColorStop(1, "rgba(196,190,172,.55)");
+    tg.fillStyle = rg; tg.fillRect(0, 468, P, 180);
+    // water ripples
+    for (var wl = 0; wl < 46; wl++) {
+      var wy = 486 + r() * 140;
+      var wx = r() * P; var wlen = 30 + r() * 90;
+      tg.strokeStyle = "rgba(70,80,92," + (0.12 + r() * 0.16) + ")"; tg.lineWidth = 1 + r() * 0.8;
+      tg.beginPath();
+      for (var qx = 0; qx <= wlen; qx += 6) { var yy = wy + Math.sin(qx * 0.12 + wl) * 2; if (qx === 0) tg.moveTo(wx + qx, yy); else tg.lineTo(wx + qx, yy); }
+      tg.stroke();
+      if (wx + wlen > P) { tg.beginPath(); for (var qx2 = 0; qx2 <= wlen; qx2 += 6) { var yy2 = wy + Math.sin(qx2 * 0.12 + wl) * 2; if (qx2 === 0) tg.moveTo(wx + qx2 - P, yy2); else tg.lineTo(wx + qx2 - P, yy2); } tg.stroke(); }
+    }
+    // ---- near bank ----
+    // riverbank silhouettes left and right (periodic)
+    tg.fillStyle = "rgba(38,42,48,.92)";
+    tg.beginPath();
+    tg.moveTo(0, VH); tg.lineTo(0, 560);
+    for (var bx = 0; bx <= 380; bx += 10) {
+      var by = 560 + Math.sin(bx * 0.03) * 14 + bx * 0.18;
+      tg.lineTo(bx, by);
+    }
+    tg.lineTo(380, VH); tg.closePath(); tg.fill();
+    tg.beginPath();
+    tg.moveTo(P, VH); tg.lineTo(P, 590);
+    for (var bx2 = 0; bx2 <= 420; bx2 += 10) {
+      var by2 = 590 + Math.sin(bx2 * 0.028 + 2) * 12 - bx2 * 0.22;
+      tg.lineTo(P - bx2, by2);
+    }
+    tg.lineTo(P - 420, VH); tg.closePath(); tg.fill();
+    // bank ink texture strokes
+    for (var n = 0; n < 160; n++) {
+      var bx3 = r() * P; var by3 = 600 + r() * 110;
+      tg.fillStyle = "rgba(20,22,26," + (0.08 + r() * 0.16) + ")";
+      tg.beginPath(); tg.ellipse(bx3, by3, 6 + r() * 22, 1 + r() * 3, 0, 0, TAU); tg.fill();
+    }
+    // pines on the near banks
+    drawPine(tg, 96, 590, 1.15, 0.95); drawPine(tg, 178, 648, 0.9, 0.85); drawPine(tg, 300, 670, 0.75, 0.8);
+    drawPine(tg, 1680, 600, 1.05, 0.92); drawPine(tg, 1760, 652, 0.86, 0.85);
+    // moss dots along near banks & ridges
+    for (var md = 0; md < 120; md++) {
+      var mx = r() * P; var my = (r() < 0.5 ? 560 + r() * 130 : ridge(2, mx) + 6 + r() * 30);
+      tg.fillStyle = "rgba(24,28,32," + (0.25 + r() * 0.35) + ")";
+      tg.beginPath(); tg.arc(mx, my, 1.2 + r() * 2.6, 0, TAU); tg.fill();
+    }
+    // mist over bank edge
+    mistBand(tg, 612, 42, 0.35, 37);
+    // edge aging
+    var eg = tg.createLinearGradient(0, 0, 0, VH);
+    eg.addColorStop(0, "rgba(120,96,60,.16)"); eg.addColorStop(0.12, "rgba(120,96,60,0)"); eg.addColorStop(0.88, "rgba(120,96,60,0)"); eg.addColorStop(1, "rgba(120,96,60,.18)");
+    tg.fillStyle = eg; tg.fillRect(0, 0, P, VH);
+  }
+  function drawRidgeFill(layer, color, alpha, bottom) {
+    tg.beginPath(); tg.moveTo(0, bottom);
+    for (var x = 0; x <= P; x += 4) tg.lineTo(x, ridge(layer, x));
+    tg.lineTo(P, bottom); tg.closePath();
+    var g = tg.createLinearGradient(0, (layer === 0 ? 200 : 240), 0, bottom);
+    g.addColorStop(0, "rgba(" + color[0] + "," + color[1] + "," + color[2] + "," + alpha + ")");
+    g.addColorStop(0.55, "rgba(" + color[0] + "," + color[1] + "," + color[2] + "," + (alpha * 0.62) + ")");
+    g.addColorStop(1, "rgba(" + color[0] + "," + color[1] + "," + color[2] + "," + (alpha * 0.08) + ")");
+    tg.fillStyle = g; tg.fill();
+  }
+  function softRidgeEdge(layer, style, width) {
+    tg.strokeStyle = style; tg.lineWidth = width; tg.lineJoin = "round"; tg.lineCap = "round";
+    tg.beginPath();
+    for (var x = 0; x <= P; x += 4) { var y = ridge(layer, x); if (x === 0) tg.moveTo(x, y); else tg.lineTo(x, y); }
+    tg.stroke();
+  }
+  function mistBand(g, y, h, alpha, seed) {
+    var r = rng(seed);
+    for (var i = 0; i < 34; i++) {
+      var x = (i / 34) * P + (r() - 0.5) * 60;
+      var rx = 120 + r() * 140, ry = h * (0.4 + r() * 0.45);
+      var mg = g.createRadialGradient(x, y + (r() - 0.5) * h * 0.4, 4, x, y + (r() - 0.5) * h * 0.4, rx);
+      mg.addColorStop(0, "rgba(243,238,226," + (alpha * (0.35 + r() * 0.35)) + ")");
+      mg.addColorStop(1, "rgba(243,238,226,0)");
+      g.fillStyle = mg;
+      g.save(); g.translate(x, y + (r() - 0.5) * h * 0.4); g.scale(1, ry / rx); g.beginPath(); g.arc(0, 0, rx, 0, TAU); g.fill(); g.restore();
+    }
+  }
+  function drawPine(g, x, y, scale, alpha) {
+    g.save(); g.translate(x, y); g.scale(scale, scale);
+    // trunk (gnarled)
+    g.strokeStyle = "rgba(20,22,26," + (0.85 * alpha) + ")"; g.lineWidth = 5; g.lineCap = "round";
+    g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-10, -30, 14, -54, -4, -92); g.stroke();
+    g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(-2, -44); g.quadraticCurveTo(-30, -56, -46, -78); g.stroke();
+    g.beginPath(); g.moveTo(4, -62); g.quadraticCurveTo(30, -74, 44, -96); g.stroke();
+    g.beginPath(); g.moveTo(-6, -24); g.quadraticCurveTo(-36, -28, -56, -44); g.stroke();
+    // needle fans
+    function needles(cx, cy, rad, n) {
+      for (var i = 0; i < n; i++) {
+        var a = -Math.PI * 0.92 + (i / (n - 1)) * Math.PI * 0.84;
+        g.strokeStyle = "rgba(18,22,26," + (0.5 + 0.35 * alpha) + ")";
+        g.lineWidth = 1.6; g.lineCap = "round";
+        g.beginPath(); g.moveTo(cx, cy); g.quadraticCurveTo(cx + Math.cos(a) * rad * 0.55, cy + Math.sin(a) * rad * 0.55 - 4, cx + Math.cos(a) * rad, cy + Math.sin(a) * rad * 0.62); g.stroke();
+      }
+      // dark core
+      g.fillStyle = "rgba(16,20,24," + (0.35 * alpha) + ")";
+      g.beginPath(); g.ellipse(cx, cy, rad * 0.5, rad * 0.16, 0, 0, TAU); g.fill();
+    }
+    needles(-46, -78, 30, 9);
+    needles(44, -96, 34, 10);
+    needles(-56, -44, 26, 8);
+    needles(-4, -96, 38, 11);
+    needles(-6, -62, 28, 9);
+    g.restore();
+  }
+  buildTile();
+
+  // ---------- boat + fisherman (drawn on overlay so it can bob) ----------
+  var BOAT_X = 860, BOAT_Y = 558;
+  function drawBoat(x, y, t) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(t * 1.1) * 0.025);
+    // hull: shallow crescent
+    ctx.fillStyle = "rgba(28,30,34,.92)";
+    ctx.beginPath(); ctx.moveTo(-52, -4); ctx.quadraticCurveTo(0, 14, 56, -6); ctx.quadraticCurveTo(30, 12, 0, 12); ctx.quadraticCurveTo(-30, 12, -52, -4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(20,22,26,.85)"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-52, -4); ctx.quadraticCurveTo(-10, 10, 56, -6); ctx.stroke();
+    // canopy (bamboo awning) small
+    ctx.fillStyle = "rgba(40,42,46,.75)";
+    ctx.beginPath(); ctx.moveTo(-30, -6); ctx.quadraticCurveTo(-14, -24, 2, -6); ctx.closePath(); ctx.fill();
+    // fisherman body (sitting at right side)
+    ctx.strokeStyle = "rgba(24,26,30,.95)"; ctx.lineWidth = 4.5; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(18, -8); ctx.quadraticCurveTo(22, -24, 20, -34); ctx.stroke();
+    // conical hat
+    ctx.fillStyle = "rgba(28,30,34,.95)";
+    ctx.beginPath(); ctx.moveTo(4, -34); ctx.quadraticCurveTo(20, -50, 36, -34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(20,22,26,.8)"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(8, -34); ctx.lineTo(20, -46); ctx.lineTo(32, -34); ctx.stroke();
+    // arms holding fishing rod
+    ctx.strokeStyle = "rgba(24,26,30,.9)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(20, -26); ctx.lineTo(38, -28); ctx.stroke();
+    // fishing rod
+    ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(30,32,36,.9)";
+    ctx.beginPath(); ctx.moveTo(36, -28); ctx.quadraticCurveTo(78, -58, 112, -44); ctx.stroke();
+    // fishing line to water
+    ctx.strokeStyle = "rgba(60,64,70,.55)"; ctx.lineWidth = 0.9;
+    var jig = Math.sin(t * 2.2) * 3;
+    ctx.beginPath(); ctx.moveTo(112, -44); ctx.quadraticCurveTo(116 + jig, 0, 110 + jig, 26); ctx.stroke();
+    // water ripples around boat
+    ctx.strokeStyle = "rgba(60,68,80,.3)"; ctx.lineWidth = 1.4;
+    for (var i = 0; i < 3; i++) {
+      var rr2 = 56 + i * 20 + Math.sin(t * 1.5 + i) * 4;
+      ctx.beginPath(); ctx.ellipse(0, 12, rr2, rr2 * 0.16, 0, 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------- poem, signature, seal ----------
+  var POEM = ["一棹破江雾", "千峰入墨青", "松风随笠去", "孤鹜落寒汀"];
+  function drawPoem() {
+    var x0 = VW - 58, y0 = 78;
+    ctx.save();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(20,18,14,.25)"; ctx.shadowBlur = 2; ctx.shadowOffsetY = 1;
+    // poem columns, right to left
+    var colGap = 42, charGap = 40;
+    ctx.fillStyle = "rgba(28,28,30,.92)";
+    ctx.font = "600 29px \"KaiTi\", \"STKaiti\", \"SimSun\", serif";
+    for (var c = 0; c < 4; c++) {
+      var cx2 = x0 - c * colGap;
+      for (var i = 0; i < 5; i++) {
+        ctx.fillText(POEM[c][i], cx2, y0 + i * charGap);
+      }
+    }
+    // signature column (smaller)
+    var sigX = x0 - 4 * colGap - 14;
+    ctx.fillStyle = "rgba(40,38,36,.8)";
+    ctx.font = "500 17px \"KaiTi\", \"STKaiti\", \"SimSun\", serif";
+    var sig = "丙午冬月小满书";
+    for (var s = 0; s < sig.length; s++) ctx.fillText(sig[s], sigX, y0 + 8 + s * 23);
+    // red seal: two characters, vertical
+    var sx = sigX - 4, sy = y0 + 8 + sig.length * 23 + 12;
+    var sw = 30, sh = 52;
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#b8281e";
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(sx - sw / 2, sy, sw, sh, 5); else ctx.rect(sx - sw / 2, sy, sw, sh);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = "#f6ead2";
+    ctx.font = "700 19px \"KaiTi\", \"STKaiti\", \"SimSun\", serif";
+    ctx.fillText("墨", sx, sy + 16); ctx.fillText("舟", sx, sy + 38);
+    ctx.restore();
+  }
+
+  // ---------- animated overlays: mist, water shimmer, birds ----------
+  function drawMist(t) {
+    ctx.save();
+    for (var i = 0; i < 6; i++) {
+      var x = ((i * 420 + t * 14) % (VW + 500)) - 250;
+      var y = 400 + (i % 3) * 38 + Math.sin(t * 0.4 + i) * 10;
+      var rx = 260 + (i % 2) * 90;
+      var g = ctx.createRadialGradient(x, y, 10, x, y, rx);
+      g.addColorStop(0, "rgba(246,240,228,.20)"); g.addColorStop(1, "rgba(246,240,228,0)");
+      ctx.fillStyle = g;
+      ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.26); ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill(); ctx.restore();
+    }
+    ctx.restore();
+  }
+  var birds = [];
+  (function () {
+    var r = rng(99);
+    for (var i = 0; i < 5; i++) birds.push({ x: 200 + r() * 900, y: 120 + r() * 150, sp: 16 + r() * 16, ph: r() * TAU, size: 7 + r() * 5 });
+  })();
+  function drawBirds(t) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(34,36,40,.8)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+    for (var i = 0; i < birds.length; i++) {
+      var b = birds[i];
+      var x = ((b.x + t * b.sp) % (VW + 120)) - 60;
+      var y = b.y + Math.sin(t * 0.7 + b.ph) * 14;
+      var flap = Math.sin(t * 5 + b.ph) * 0.5 + 0.5;
+      var s = b.size;
+      ctx.beginPath();
+      ctx.moveTo(x - s, y + s * 0.5 * flap);
+      ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.4 * flap, x, y);
+      ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.4 * flap, x + s, y + s * 0.5 * flap);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawMount() {
+    // silk mounting borders top and bottom
+    var bh = 30;
+    var mg = ctx.createLinearGradient(0, 0, 0, bh);
+    mg.addColorStop(0, "#1f3b42"); mg.addColorStop(1, "#284a52");
+    ctx.fillStyle = mg; ctx.fillRect(0, 0, VW, bh); ctx.fillRect(0, VH - bh, VW, bh);
+    ctx.fillStyle = "rgba(217,186,120,.55)";
+    ctx.fillRect(0, bh - 2, VW, 1.5); ctx.fillRect(0, VH - bh + 1, VW, 1.5);
+    // woven pattern dots
+    ctx.fillStyle = "rgba(160,200,200,.12)";
+    for (var x = 0; x < VW; x += 22) {
+      ctx.beginPath(); ctx.arc(x, 12, 2.2, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 11, VH - 14, 2.2, 0, TAU); ctx.fill();
+    }
+    // soft vignette
+    var vg = ctx.createLinearGradient(0, 0, VW, 0);
+    vg.addColorStop(0, "rgba(30,22,12,.18)"); vg.addColorStop(0.1, "rgba(30,22,12,0)"); vg.addColorStop(0.9, "rgba(30,22,12,0)"); vg.addColorStop(1, "rgba(30,22,12,.18)");
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+  }
+
+  function drawScene(t) {
+    var off = ((t * SCROLL_SPEED) % P + P) % P;
+    // tile copies (content moves right)
+    var sx = W / VW * 0;
+    ctx.save();
+    for (var k = -1; k <= 1; k++) {
+      var dx = (k * P + off) % P;
+      ctx.drawImage(tile, dx, 0);
+      ctx.drawImage(tile, dx - P, 0);
+    }
+    ctx.restore();
+    drawMist(t);
+    // boat scrolls with the painting, bobbing independently
+    var bx = ((BOAT_X + off) % P + P) % P;
+    drawBoat(bx, BOAT_Y, t);
+    drawBoat(bx - P, BOAT_Y, t);
+    if (bx + P < VW) drawBoat(bx + P, BOAT_Y, t);
+    drawBirds(t);
+  }
+
+  function draw() {
+    var scale = Math.min(W / VW, H / VH);
+    var ox = (W - VW * scale) / 2, oy = (H - VH * scale) / 2;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = "#17140f"; ctx.fillRect(0, 0, W, H);
+    ctx.setTransform(DPR * scale, 0, 0, DPR * scale, DPR * ox, DPR * oy);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
+    drawScene(nowT());
+    drawPoem();
+    drawMount();
+    ctx.restore();
+  }
+  var start = performance.now();
+  function nowT() { return (performance.now() - start) / 1000; }
+  var frozen = null;
+  window.__ink = { seek: function (s) { frozen = s; }, time: nowT };
+  // re-render reads frozen time if set (for deterministic checks)
+  function frame() { requestAnimationFrame(frame); if (frozen !== null) { var realNow = nowT; nowT = function () { return frozen; }; draw(); nowT = realNow; } else draw(); }
+  requestAnimationFrame(frame);
+}
+)();
+</script>
+</body>
+</html>

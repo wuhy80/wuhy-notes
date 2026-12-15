@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>透明表盘机械表</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(circle at 50% 42%, #16233a 0%, #0a111d 58%, #05080f 100%); }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #legend { position: fixed; left: 18px; bottom: 14px; color: #b9c8de; font: 11.5px/1.65 ui-monospace, Consolas, monospace; opacity: .72; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="legend"></div>
+<script>
+(function () {
+  "use strict";
+  var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var legend = document.getElementById("legend");
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = innerWidth; H = innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize); resize();
+  var TAU = Math.PI * 2;
+  var MIN = TAU / 3600; // center wheel: 1 rev / hour
+
+  // ---- gear train definition (module m = 2.5 px) ----
+  var M = 2.5;
+  var R = function (z) { return z * M / 2; };
+  var g = {};
+  function addGear(name, x, y, z, omega, phi, color, isPinion) {
+    g[name] = { name: name, x: x, y: y, z: z, r: R(z), w: omega, phi: phi, color: color, pinion: !!isPinion };
+  }
+  // shaft positions from meshing distances
+  var s1 = { x: -70, y: -30 };
+  var th12 = -20 * Math.PI / 180;
+  var d12 = R(56) + R(14);
+  var s2 = { x: s1.x + d12 * Math.cos(th12), y: s1.y + d12 * Math.sin(th12) };
+  var th23 = 100 * Math.PI / 180;
+  var d23 = R(48) + R(8);
+  var s3 = { x: s2.x + d23 * Math.cos(th23), y: s2.y + d23 * Math.sin(th23) };
+  var th34 = 170 * Math.PI / 180;
+  var d34 = R(50) + R(5);
+  var s4 = { x: s3.x + d34 * Math.cos(th34), y: s3.y + d34 * Math.sin(th34) };
+  var th45 = 80 * Math.PI / 180;
+  var d45 = R(40) + R(8);
+  var s5 = { x: s4.x + d45 * Math.cos(th45), y: s4.y + d45 * Math.sin(th45) };
+
+  // barrel -> center pinion
+  addGear("barrel", s1.x, s1.y, 56, -MIN * 14 / 56, 0.35, "brass");
+  addGear("cPinion", s2.x, s2.y, 14, MIN, 0, "steel", true);
+  addGear("cWheel", s2.x, s2.y, 48, MIN, 0, "gold");
+  addGear("tPinion", s3.x, s3.y, 8, -MIN * 48 / 8, 0, "steel", true);
+  addGear("tWheel", s3.x, s3.y, 50, -MIN * 48 / 8, 0, "brass");
+  addGear("fPinion", s4.x, s4.y, 5, MIN * 48 * 50 / (8 * 5), 0, "steel", true);
+  addGear("fWheel", s4.x, s4.y, 40, MIN * 48 * 50 / (8 * 5), 0, "gold");
+  addGear("ePinion", s5.x, s5.y, 8, -MIN * 48 * 50 * 40 / (8 * 5 * 8), 0, "steel", true);
+  addGear("eWheel", s5.x, s5.y, 20, -MIN * 48 * 50 * 40 / (8 * 5 * 8), 0, "silver");
+
+  function sync(name, driver) { var b = g[name], a = g[driver]; b.w = a.w; b.phi = a.phi; }
+  function mesh(a, b) {
+    // gap of child points at parent centre at t = 0 so teeth interleave with gaps
+    var th = Math.atan2(b.y - a.y, b.x - a.x);
+    var stepB = TAU / b.z;
+    var want = th + Math.PI - Math.PI / b.z;
+    var base = -a.phi * a.z / b.z;
+    var k = Math.round((want - base) / stepB);
+    b.phi = want - k * stepB + a.phi * a.z / b.z;
+  }
+  mesh(g.barrel, g.cPinion);
+  sync("cWheel", "cPinion");
+  mesh(g.cWheel, g.tPinion);
+  sync("tWheel", "tPinion");
+  mesh(g.tWheel, g.fPinion);
+  sync("fWheel", "fPinion");
+  mesh(g.fWheel, g.ePinion);
+  sync("eWheel", "ePinion");
+
+  // sorting: big wheels underneath, pinions & small wheels above
+  var drawOrder = ["barrel", "cWheel", "tWheel", "fWheel", "cPinion", "tPinion", "fPinion", "eWheel", "ePinion"];
+
+  function gearAngle(name, t) {
+    var q = g[name];
+    return q.phi + q.w * t;
+  }
+
+  function toothPath(teeth, rootR, tipR) {
+    var step = TAU / teeth;
+    for (var k = 0; k < teeth; k++) {
+      var a = k * step;
+      var pts = [
+        [a - step * 0.30, rootR], [a - step * 0.19, tipR], [a + step * 0.19, tipR],
+        [a + step * 0.30, rootR], [a + step * 0.50, rootR]
+      ];
+      for (var i = 0; i < pts.length; i++) {
+        var x = Math.cos(pts[i][0]) * pts[i][1], y = Math.sin(pts[i][0]) * pts[i][1];
+        if (k === 0 && i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+    }
+    ctx.closePath();
+  }
+
+  var PAL = {
+    brass: ["#f6e2b3", "#d7ae63", "#8a6631"],
+    gold: ["#fff0c9", "#e3bf7a", "#96703a"],
+    steel: ["#eef4fb", "#aab8c9", "#5d6b7d"],
+    silver: ["#ffffff", "#cfdbe8", "#7d8b9c"]
+  };
+  function drawGear(name, t) {
+    var q = g[name];
+    var pal = PAL[q.color];
+    ctx.save();
+    ctx.translate(q.x, q.y);
+    ctx.rotate(gearAngle(name, t));
+    var teeth = q.z;
+    var depth = q.pinion ? 3.2 : 4.6;
+    var rootR = q.r - depth;
+    var grad = ctx.createRadialGradient(-q.r * 0.3, -q.r * 0.35, q.r * 0.1, 0, 0, q.r);
+    grad.addColorStop(0, pal[0]); grad.addColorStop(0.55, pal[1]); grad.addColorStop(1, pal[2]);
+    ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "rgba(30,22,10,.55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    toothPath(teeth, rootR, q.r);
+    if (q.pinion) {
+      // solid with small hole
+      var hole = Math.max(q.r * 0.22, 1.6);
+      ctx.moveTo(hole, 0); ctx.arc(0, 0, hole, 0, TAU, true);
+      ctx.fill("evenodd"); ctx.stroke();
+    } else {
+      var innerR = q.r - depth - Math.max(4, q.r * 0.1);
+      ctx.moveTo(innerR, 0); ctx.arc(0, 0, innerR, 0, TAU, true);
+      ctx.fill("evenodd"); ctx.stroke();
+      ctx.shadowBlur = 0;
+      // spokes
+      var n = q.r > 50 ? 5 : 4;
+      ctx.strokeStyle = pal[2];
+      ctx.fillStyle = grad;
+      for (var s = 0; s < n; s++) {
+        var a = s * TAU / n;
+        ctx.save(); ctx.rotate(a);
+        ctx.beginPath();
+        ctx.moveTo(q.r * 0.18, -Math.max(2.2, q.r * 0.035));
+        ctx.lineTo(innerR + 2, -Math.max(1.8, q.r * 0.028));
+        ctx.lineTo(innerR + 2, Math.max(1.8, q.r * 0.028));
+        ctx.lineTo(q.r * 0.18, Math.max(2.2, q.r * 0.035));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      // hub
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(5, q.r * 0.16), 0, TAU);
+      ctx.fillStyle = grad; ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(2, q.r * 0.06), 0, TAU);
+      ctx.fillStyle = "#1a2333"; ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBalance(t, cx, cy) {
+    var ang = Math.sin(TAU * 3 * t) * 1.45;
+    ctx.save(); ctx.translate(cx, cy);
+    // hairspring
+    ctx.save();
+    ctx.beginPath();
+    var turns = 7;
+    for (var i = 0; i <= 260; i++) {
+      var f = i / 260;
+      var a = f * turns * TAU;
+      var rr = 8 + f * 46;
+      var x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "rgba(190,205,225,.55)"; ctx.lineWidth = 1.1; ctx.stroke();
+    ctx.restore();
+    ctx.rotate(ang);
+    // balance rim
+    var grd = ctx.createLinearGradient(-88, -88, 88, 88);
+    grd.addColorStop(0, "#f8e4b8"); grd.addColorStop(0.5, "#c99a55"); grd.addColorStop(1, "#7a5527");
+    ctx.strokeStyle = grd; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(0, 0, 88, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = "rgba(60,40,15,.45)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, 92.5, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 83.5, 0, TAU); ctx.stroke();
+    // arms
+    ctx.strokeStyle = "#e5c483"; ctx.lineWidth = 5;
+    for (var k = 0; k < 3; k++) {
+      var a2 = k * TAU / 3;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a2) * 10, Math.sin(a2) * 10); ctx.lineTo(Math.cos(a2) * 86, Math.sin(a2) * 86); ctx.stroke();
+    }
+    // timing screws
+    ctx.fillStyle = "#f5dca4";
+    for (var s = 0; s < 12; s++) {
+      var sa = s * TAU / 12;
+      ctx.beginPath(); ctx.arc(Math.cos(sa) * 88, Math.sin(sa) * 88, 3.2, 0, TAU); ctx.fill();
+    }
+    // center jewel
+    ctx.fillStyle = "#d63b6b"; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.beginPath(); ctx.arc(-2, -2, 2, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPallet(t, ex, ey, bx, by) {
+    var pivot = { x: (ex + bx) / 2 - 12, y: (ey + by) / 2 - 16 };
+    var a1 = Math.atan2(ey - pivot.y, ex - pivot.x);
+    var a2 = Math.atan2(by - pivot.y, bx - pivot.x);
+    var tick = Math.sin(TAU * 6 * t) * 0.16;
+    ctx.save(); ctx.translate(pivot.x, pivot.y); ctx.rotate(tick);
+    ctx.strokeStyle = "#d8c092"; ctx.lineWidth = 5; ctx.lineCap = "round";
+    var arm = 46;
+    ctx.beginPath(); ctx.moveTo(Math.cos(a1) * arm, Math.sin(a1) * arm); ctx.lineTo(Math.cos(a2) * arm, Math.sin(a2) * arm); ctx.stroke();
+    ctx.fillStyle = "#f0d7a0";
+    ctx.beginPath(); ctx.arc(Math.cos(a1) * arm, Math.sin(a1) * arm, 7, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(Math.cos(a2) * arm, Math.sin(a2) * arm, 6, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function hand(x1, y1, x2, y2, w, color, glow) {
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = "round";
+    ctx.shadowColor = glow || "rgba(0,0,0,.5)"; ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(now) {
+    ctx.clearRect(0, 0, W, H);
+    // radial backdrop glow
+    var bg = ctx.createRadialGradient(W / 2, H / 2, 50, W / 2, H / 2, Math.max(W, H) * 0.7);
+    bg.addColorStop(0, "#1c2c47"); bg.addColorStop(0.5, "#0d1727"); bg.addColorStop(1, "#04070d");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    var t = now / 1000;
+    var scale = Math.min(W / 760, H / 700) * 0.98;
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(scale, scale);
+
+    // case shadow
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.75)"; ctx.shadowBlur = 60; ctx.shadowOffsetY = 18;
+    ctx.fillStyle = "#0a0f18";
+    ctx.beginPath(); ctx.arc(0, 0, 332, 0, TAU); ctx.fill();
+    ctx.restore();
+
+    // movement base plate (visible through transparent dial)
+    var plate = ctx.createRadialGradient(-80, -90, 40, 0, 0, 310);
+    plate.addColorStop(0, "#2a3a56"); plate.addColorStop(0.45, "#18243a"); plate.addColorStop(0.85, "#0d1524"); plate.addColorStop(1, "#080d17");
+    ctx.fillStyle = plate;
+    ctx.beginPath(); ctx.arc(0, 0, 300, 0, TAU); ctx.fill();
+    // perlage texture rings
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, 298, 0, TAU); ctx.clip();
+    for (var px = -300; px <= 300; px += 16) {
+      for (var py = -300; py <= 300; py += 16) {
+        var rr = Math.sqrt(px * px + py * py);
+        if (rr > 296) continue;
+        ctx.fillStyle = ((px / 16 + py / 16) & 1) ? "rgba(255,255,255,.028)" : "rgba(0,0,0,.045)";
+        ctx.beginPath(); ctx.arc(px + ((py / 16) & 1 ? 8 : 0), py, 7, 0, TAU); ctx.fill();
+      }
+    }
+    ctx.restore();
+    // brushed bridge shapes
+    ctx.save();
+    ctx.globalAlpha = 0.5;
+    for (var b = 0; b < 4; b++) {
+      ctx.save();
+      ctx.rotate(-0.5 + b * 0.42);
+      var bg2 = ctx.createLinearGradient(0, -260, 0, 260);
+      bg2.addColorStop(0, "#31466a"); bg2.addColorStop(0.5, "#1e2f4a"); bg2.addColorStop(1, "#142034");
+      ctx.fillStyle = bg2;
+      ctx.beginPath();
+      ctx.ellipse((b % 2 ? -1 : 1) * 120, -20 + b * 8, 82, 210, 0.22, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // ---- gears ----
+    for (var i = 0; i < drawOrder.length; i++) drawGear(drawOrder[i], t);
+
+    // balance wheel + pallet fork
+    var bx = 152, by = 14;
+    drawPallet(t, g.eWheel.x, g.eWheel.y, bx, by);
+    drawBalance(t, bx, by);
+
+    // small screws on plate
+    ctx.fillStyle = "#c8b184";
+    [[-128, -118], [128, -160], [236, 86], [-236, 96], [58, 214]].forEach(function (p) {
+      ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, TAU); ctx.fill();
+      ctx.strokeStyle = "rgba(20,16,8,.5)"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(p[0] - 4, p[1] - 2); ctx.lineTo(p[0] + 4, p[1] + 2); ctx.stroke();
+    });
+
+    // ---- chapter ring ticks / indices on transparent dial ----
+    ctx.save();
+    for (var h = 0; h < 60; h++) {
+      var a = h / 60 * TAU;
+      var big = h % 5 === 0;
+      var r1 = big ? 240 : 252, r2 = 270;
+      ctx.strokeStyle = big ? "rgba(255,232,190,.95)" : "rgba(210,220,235,.5)";
+      ctx.lineWidth = big ? 4 : 1.6;
+      ctx.beginPath(); ctx.moveTo(Math.sin(a) * r1, -Math.cos(a) * r1); ctx.lineTo(Math.sin(a) * r2, -Math.cos(a) * r2); ctx.stroke();
+    }
+    // applied gold batons at 12, 3, 6, 9
+    ctx.strokeStyle = "rgba(245,215,150,.95)"; ctx.lineWidth = 7; ctx.lineCap = "round";
+    [[0, 232, 250], [Math.PI / 2, 232, 250], [Math.PI, 232, 250], [Math.PI * 1.5, 232, 250]].forEach(function (q) {
+      var a = q[0];
+      ctx.beginPath(); ctx.moveTo(Math.sin(a) * q[1], -Math.cos(a) * q[1]); ctx.lineTo(Math.sin(a) * q[2], -Math.cos(a) * q[2]); ctx.stroke();
+    });
+    ctx.restore();
+
+    // brand
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(245,225,185,.9)";
+    ctx.font = "600 19px Georgia, \"Times New Roman\", serif";
+    ctx.fillText("N O C T I S", 0, -158);
+    ctx.font = "10px Georgia, serif";
+    ctx.fillStyle = "rgba(200,210,225,.65)";
+    ctx.fillText("S K E L E T O N", 0, 190);
+    ctx.restore();
+
+    // ---- hands (real computer time) ----
+    var d = new Date(now);
+    var ms = d.getMilliseconds();
+    var sec = d.getSeconds();
+    // ticking second hand: snaps quickly then rests
+    var tickPhase = Math.min(1, (ms / 1000) * 5.5);
+    var ease = 1 - Math.pow(1 - tickPhase, 3);
+    var secAng = ((sec - 1 + ease) / 60) * TAU;
+    var minAng = ((d.getMinutes() + d.getSeconds() / 60) / 60) * TAU;
+    var hourAng = (((d.getHours() % 12) + d.getMinutes() / 60) / 12) * TAU;
+    // center post
+    ctx.fillStyle = "#e8cf9a"; ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#1a2435"; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
+    // hour hand
+    ctx.save(); ctx.rotate(hourAng);
+    ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 7; ctx.shadowOffsetY = 2;
+    var gh = ctx.createLinearGradient(-8, 0, 8, 0);
+    gh.addColorStop(0, "#f6e3b8"); gh.addColorStop(0.5, "#e0bd7c"); gh.addColorStop(1, "#9c7740");
+    ctx.fillStyle = gh;
+    ctx.beginPath();
+    ctx.moveTo(-7, 14); ctx.lineTo(-5, -128); ctx.lineTo(0, -150); ctx.lineTo(5, -128); ctx.lineTo(7, 14); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // minute hand
+    ctx.save(); ctx.rotate(minAng);
+    ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 7; ctx.shadowOffsetY = 2;
+    var gm = ctx.createLinearGradient(-5, 0, 5, 0);
+    gm.addColorStop(0, "#fff1cf"); gm.addColorStop(0.5, "#e6c688"); gm.addColorStop(1, "#a88248");
+    ctx.fillStyle = gm;
+    ctx.beginPath();
+    ctx.moveTo(-5, 18); ctx.lineTo(-3.5, -190); ctx.lineTo(0, -222); ctx.lineTo(3.5, -190); ctx.lineTo(5, 18); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // second hand
+    ctx.save(); ctx.rotate(secAng);
+    hand(0, 40, 0, -236, 2.6, "#ff5a3c", "rgba(255,90,60,.55)");
+    ctx.fillStyle = "#ff5a3c"; ctx.beginPath(); ctx.arc(0, 40, 5, 0, TAU); ctx.fill();
+    ctx.restore();
+    // cap
+    ctx.fillStyle = "#f4deb0"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, TAU); ctx.fill();
+
+    // ---- bezel (rose gold) ----
+    var bez = ctx.createLinearGradient(-320, -320, 320, 320);
+    bez.addColorStop(0, "#ffe9c2"); bez.addColorStop(0.22, "#d9a86a"); bez.addColorStop(0.5, "#8d5c34"); bez.addColorStop(0.72, "#e6b980"); bez.addColorStop(1, "#7c4f2c");
+    ctx.strokeStyle = bez; ctx.lineWidth = 26;
+    ctx.beginPath(); ctx.arc(0, 0, 306, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = "rgba(30,16,6,.7)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 318, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 293, 0, TAU); ctx.stroke();
+    // crown
+    ctx.save();
+    ctx.translate(318, 0);
+    ctx.fillStyle = bez;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-2, -16, 26, 32, 6) : ctx.rect(-2, -16, 26, 32); ctx.fill();
+    ctx.strokeStyle = "rgba(40,24,10,.5)"; ctx.lineWidth = 1.5;
+    for (var c = 0; c < 4; c++) { ctx.beginPath(); ctx.moveTo(4, -10 + c * 7); ctx.lineTo(20, -10 + c * 7); ctx.stroke(); }
+    ctx.restore();
+    // sapphire glass highlights
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, 290, 0, TAU); ctx.clip();
+    var glassG = ctx.createLinearGradient(-240, -260, 120, 220);
+    glassG.addColorStop(0, "rgba(255,255,255,.13)"); glassG.addColorStop(0.35, "rgba(255,255,255,.02)"); glassG.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glassG; ctx.fillRect(-300, -300, 600, 600);
+    ctx.strokeStyle = "rgba(255,255,255,.10)"; ctx.lineWidth = 22;
+    ctx.beginPath(); ctx.arc(-30, -40, 240, Math.PI * 1.05, Math.PI * 1.35); ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  legend.innerHTML = "齿轮啮合：发条盒 56T → 中心轮 48T/8T → 三轮 50T/5T → 四轮 40T/8T → 擒纵轮 20T<br>中心轮 1 圈/时 · 四轮 1 圈/分 · 擒纵轮 5 圈/分 · 摆轮 3 Hz<br>齿数与转速成反比，相邻啮合齿轮转向相反；指针显示本机时间";
+  function loop(now) { draw(now); requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

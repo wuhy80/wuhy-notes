@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雨夜赛博朋克城市</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060d; overflow: hidden; }
+  canvas { display: block; }
+  #hint { position: fixed; left: 18px; bottom: 14px; color: #7ff5ff; font: 12px/1.4 ui-monospace, Consolas, monospace; letter-spacing: .18em; opacity: .65; text-shadow: 0 0 8px #00e5ff; pointer-events: none; }
+  #msg { position: fixed; inset: 0; display: grid; place-items: center; color: #cfe9ff; font: 15px sans-serif; background: #05060d; }
+  #msg[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="msg" hidden></div>
+<div id="hint">NEO-KOWLOON // SECTOR 7 // RAIN</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>if (!window.THREE) document.write('<scr' + 'ipt src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');</script>
+<script>if (!window.THREE) document.write('<scr' + 'ipt src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+<script>
+(function () {
+  "use strict";
+  var msg = document.getElementById("msg");
+  if (!window.THREE) { msg.hidden = false; msg.textContent = "Three.js 加载失败：需要联网从 CDN 读取 three.min.js。"; return; }
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05060f);
+  scene.fog = new THREE.FogExp2(0x0a0e20, 0.016);
+
+  var camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 400);
+  camera.position.set(0, 8, 26);
+
+  // ambient / night lights
+  scene.add(new THREE.HemisphereLight(0x334488, 0x050508, 0.85));
+  var moon = new THREE.DirectionalLight(0x6688cc, 0.5);
+  moon.position.set(-30, 60, 20); scene.add(moon);
+
+  // ---------- procedural textures ----------
+  var NEON = [0xff2d95, 0x00e5ff, 0xffd83d, 0x7cff5a, 0xb06bff, 0xff7b2d];
+  function makeFacade(baseCol) {
+    var c = document.createElement("canvas"); c.width = 192; c.height = 384;
+    var g = c.getContext("2d");
+    g.fillStyle = baseCol; g.fillRect(0, 0, 192, 384);
+    var pal = [["#ffd98a", "#ffb14d"], ["#9fe8ff", "#4ec3ff"], ["#ffc6ef", "#ff7ad9"], ["#e8ffd0", "#8cffb0"], ["#fff3c4", "#ffd166"]];
+    for (var y = 6; y < 378; y += 8) {
+      for (var x = 4; x < 188; x += 7) {
+        var lit = Math.random() < 0.36;
+        if (lit) {
+          var p = pal[(Math.random() * pal.length) | 0];
+          g.fillStyle = Math.random() < 0.5 ? p[0] : p[1];
+          g.globalAlpha = 0.45 + Math.random() * 0.55;
+          g.fillRect(x, y, 4, 5);
+        } else {
+          g.fillStyle = "#080b14"; g.globalAlpha = 1; g.fillRect(x, y, 4, 5);
+        }
+      }
+    }
+    g.globalAlpha = 1;
+    var tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    return tex;
+  }
+  var facadeMats = [];
+  ["#111628", "#181126", "#0e1a22", "#1b1420"].forEach(function (col) {
+    var tex = makeFacade(col);
+    facadeMats.push(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.75, metalness: 0.2 }));
+  });
+
+  function makeSignTexture(text, color, vertical) {
+    var w = vertical ? 96 : 512, h = vertical ? 512 : 128;
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    var g = c.getContext("2d");
+    g.fillStyle = "#12041a"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#" + color.toString(16).padStart(6, "0");
+    g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12);
+    g.shadowColor = g.strokeStyle; g.shadowBlur = 22;
+    g.fillStyle = "#fff";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    if (vertical) {
+      g.font = "bold 62px \"Microsoft YaHei\", sans-serif";
+      for (var i = 0; i < text.length; i++) g.fillText(text[i], w / 2, 70 + i * (h - 120) / Math.max(1, text.length - 1));
+    } else {
+      g.font = "bold 72px \"Microsoft YaHei\", sans-serif";
+      g.fillText(text, w / 2, h / 2 + 4);
+    }
+    g.shadowBlur = 0;
+    var tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    return tex;
+  }
+
+  var city = new THREE.Group(); scene.add(city);
+  var streetHalf = 11;
+  var signs = [];
+  var glows = [];
+
+  var signTexts = ["拉面", "电子城", "未来", "夜之城", "BAR", "NET", "拉面", "霓虹", "茶餐厅", "HOTEL", "赛博", "24H", "ARCADE", "数据", "雨夜", "当铺"];
+
+  // buildings on both sides of the street
+  for (var side = -1; side <= 1; side += 2) {
+    var z = 24;
+    while (z > -230) {
+      var w = 7 + Math.random() * 9;
+      var d = 8 + Math.random() * 12;
+      var h = 22 + Math.random() * 70;
+      var x = side * (streetHalf + w / 2 + Math.random() * 6);
+      var geo = new THREE.BoxGeometry(w, h, d);
+      var mat = facadeMats[(Math.random() * facadeMats.length) | 0];
+      var b = new THREE.Mesh(geo, mat);
+      b.position.set(x, h / 2, z - d / 2);
+      city.add(b);
+
+      // rooftop antenna + red beacon
+      if (Math.random() < 0.6) {
+        var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 8 + Math.random() * 10, 6), new THREE.MeshBasicMaterial({ color: 0x1a2030 }));
+        mast.position.set(x, h + 6, z - d / 2); city.add(mast);
+        var beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff2244 }));
+        beacon.position.set(x, h + 11 + Math.random() * 5, z - d / 2); city.add(beacon);
+        glows.push({ mesh: beacon, phase: Math.random() * 6.28, kind: "blink" });
+      }
+
+      // neon signs: horizontal facing street, vertical blade signs protruding
+      var nSign = 2 + ((Math.random() * 2) | 0);
+      for (var s = 0; s < nSign; s++) {
+        var color = NEON[(Math.random() * NEON.length) | 0];
+        var txt = signTexts[(Math.random() * signTexts.length) | 0];
+        var vertical = Math.random() < 0.45;
+        var tex = makeSignTexture(txt, color, vertical);
+        var sw = vertical ? 2.2 : 7.5 + Math.random() * 3;
+        var sh = vertical ? 12 : 2.4;
+        var sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+        sign.position.set(x - side * (w / 2 + 0.08), 6 + Math.random() * (h - 14), z - d * (0.25 + Math.random() * 0.5));
+        sign.rotation.y = -side * Math.PI / 2;
+        city.add(sign);
+        signs.push({ mesh: sign, base: 0.85 + Math.random() * 0.3, ph: Math.random() * 6.28, flicker: Math.random() < 0.25 });
+        // glow halo behind sign
+        var halo = new THREE.Mesh(new THREE.PlaneGeometry(sw * 1.4, sh * 1.4), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+        halo.position.copy(sign.position); halo.position.x += -side * 0.04;
+        halo.rotation.y = sign.rotation.y;
+        city.add(halo);
+        // vertical hanging blade sign facing along the street (visible from camera)
+        if (vertical) {
+          var blade = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 12), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+          blade.position.set(x - side * (w / 2 + 1.5), sign.position.y, z - d * 0.5);
+          city.add(blade);
+          signs.push({ mesh: blade, base: 0.9, ph: Math.random() * 6.28, flicker: false });
+        }
+      }
+      z -= d + 1.5 + Math.random() * 4;
+    }
+  }
+
+  // distant mega towers to close the horizon
+  for (var i = 0; i < 40; i++) {
+    var mh = 60 + Math.random() * 120;
+    var tower = new THREE.Mesh(new THREE.BoxGeometry(10 + Math.random() * 14, mh, 10 + Math.random() * 14), facadeMats[i % facadeMats.length]);
+    tower.position.set((Math.random() - 0.5) * 160, mh / 2, -260 - Math.random() * 60);
+    city.add(tower);
+  }
+
+  // ---------- wet street ----------
+  var groundMat = new THREE.MeshStandardMaterial({ color: 0x070a12, roughness: 0.12, metalness: 0.85 });
+  var ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0, -120); scene.add(ground);
+  // street markings
+  for (var lz = 30; lz > -240; lz -= 9) {
+    for (var laneX of [-3.2, 3.2]) {
+      var dash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 3.4), new THREE.MeshBasicMaterial({ color: 0x9fb8d8, transparent: true, opacity: 0.42 }));
+      dash.rotation.x = -Math.PI / 2; dash.position.set(laneX, 0.02, lz); scene.add(dash);
+    }
+  }
+  // sidewalks
+  for (var sx of [-1, 1]) {
+    var walk = new THREE.Mesh(new THREE.BoxGeometry(5, 0.25, 320), new THREE.MeshStandardMaterial({ color: 0x121827, roughness: 0.8, metalness: 0.2 }));
+    walk.position.set(sx * (streetHalf + 2.3), 0.12, -120); scene.add(walk);
+  }
+
+  // ---------- reflection copies below ground (fake wet reflection) ----------
+  var mirror = city.clone(true);
+  mirror.scale.y = -1; mirror.position.y = -0.04;
+  mirror.traverse(function (o) {
+    if (o.isMesh) {
+      o.material = o.material.clone();
+      if (o.material.color) o.material.color.multiplyScalar(0.75);
+      o.material.transparent = true;
+      o.material.opacity = (o.material.opacity === undefined ? 1 : o.material.opacity) * 0.55;
+      o.material.depthWrite = false;
+    }
+  });
+  scene.add(mirror);
+  // dark glass overlay to dim reflections
+  var glass = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshBasicMaterial({ color: 0x05070f, transparent: true, opacity: 0.58 }));
+  glass.rotation.x = -Math.PI / 2; glass.position.set(0, 0.01, -120); scene.add(glass);
+
+  // ---------- rain ----------
+  var RAIN = 1700;
+  var rainGeo = new THREE.BufferGeometry();
+  var rp = new Float32Array(RAIN * 6);
+  for (var r = 0; r < RAIN; r++) {
+    var rx = (Math.random() - 0.5) * 70, ry = Math.random() * 60, rz = 30 - Math.random() * 140;
+    rp[r * 6] = rx; rp[r * 6 + 1] = ry; rp[r * 6 + 2] = rz;
+    rp[r * 6 + 3] = rx - 0.35; rp[r * 6 + 4] = ry - 1.6; rp[r * 6 + 5] = rz;
+  }
+  rainGeo.setAttribute("position", new THREE.BufferAttribute(rp, 3));
+  var rainMat = new THREE.LineBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.33, blending: THREE.AdditiveBlending, depthWrite: false });
+  var rain = new THREE.LineSegments(rainGeo, rainMat); scene.add(rain);
+
+  // ---------- flying cars ----------
+  var cars = [];
+  var carColors = [0x00e5ff, 0xff2d95, 0xffd83d, 0xffffff, 0x7cff5a];
+  function makeCar() {
+    var g = new THREE.Group();
+    var col = carColors[(Math.random() * carColors.length) | 0];
+    var body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.0, 1.9), new THREE.MeshStandardMaterial({ color: 0x101624, metalness: 0.8, roughness: 0.3, emissive: col, emissiveIntensity: 0.12 }));
+    g.add(body);
+    var cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.7, 1.5), new THREE.MeshBasicMaterial({ color: 0x0a1a2a }));
+    cabin.position.set(-0.2, 0.75, 0); g.add(cabin);
+    var under = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 2.2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    under.rotation.x = -Math.PI / 2; under.position.y = -0.75; g.add(under);
+    // engine glows
+    var e1 = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), new THREE.MeshBasicMaterial({ color: col }));
+    e1.position.set(-2.4, 0, 0.6); g.add(e1);
+    var e2 = e1.clone(); e2.position.z = -0.6; g.add(e2);
+    // headlight beam
+    var beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, 12, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.10, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.rotation.z = Math.PI / 2; beam.position.set(8, 0, 0); g.add(beam);
+    return g;
+  }
+  for (var ci = 0; ci < 26; ci++) {
+    var car = makeCar();
+    var dir = Math.random() < 0.5 ? 1 : -1;
+    var cy = 5 + Math.random() * 26;
+    var cz = 20 - Math.random() * 150;
+    var cx0 = (Math.random() - 0.5) * 9;
+    car.position.set(cx0, cy, cz); car.rotation.y = dir > 0 ? 0 : Math.PI;
+    if (dir < 0) car.rotation.y = 0;
+    scene.add(car);
+    cars.push({ mesh: car, dir: dir, speed: 12 + Math.random() * 22, z: cz, x: cx0, y: cy, wob: Math.random() * 6.28 });
+  }
+  // wet-road neon reflection streaks (additive gradient quads lying on the road)
+  for (var rs = 0; rs < 90; rs++) {
+    var rx = (rs % 2 === 0 ? 1 : -1) * (streetHalf - 2.2 - (rs % 3) * 1.4);
+    var rz = 20 - Math.random() * 170;
+    var rc = NEON[(Math.random() * NEON.length) | 0];
+    var rcanvas = document.createElement("canvas"); rcanvas.width = 32; rcanvas.height = 128;
+    var rg2 = rcanvas.getContext("2d");
+    var grd2 = rg2.createLinearGradient(0, 0, 0, 128);
+    var hex = "#" + rc.toString(16).padStart(6, "0");
+    grd2.addColorStop(0, hex); grd2.addColorStop(0.35, hex); grd2.addColorStop(1, "rgba(0,0,0,0)");
+    rg2.fillStyle = grd2; rg2.fillRect(0, 0, 32, 128);
+    var rtex = new THREE.CanvasTexture(rcanvas);
+    var rmesh = new THREE.Mesh(new THREE.PlaneGeometry(2 + Math.random() * 2.2, 9 + Math.random() * 13), new THREE.MeshBasicMaterial({ map: rtex, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false }));
+    rmesh.rotation.x = -Math.PI / 2;
+    rmesh.rotation.z = Math.PI;
+    rmesh.position.set(rx, 0.06, rz);
+    scene.add(rmesh);
+    glows.push({ mesh: rmesh, phase: Math.random() * 6.28, kind: "reflect" });
+  }
+  // traffic light strips on buildings
+  for (var si = -1; si <= 1; si += 2) {
+    for (var tz = 20; tz > -200; tz -= 26) {
+      var strip = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 3.2), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? 0x00e5ff : 0xff2d95, transparent: true, opacity: 0.8 }));
+      strip.position.set(si * (streetHalf - 0.6), 5.5, tz); strip.rotation.y = si * Math.PI / 2; scene.add(strip);
+    }
+  }
+
+  // ---------- animation ----------
+  var clock = new THREE.Clock();
+  var travel = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    var t = clock.elapsedTime;
+    travel += dt * 3.6;
+    // camera cruises down the street, slight sway
+    camera.position.x = Math.sin(t * 0.22) * 1.4;
+    camera.position.y = 7.5 + Math.sin(t * 0.35) * 0.6;
+    camera.position.z = 26 - travel;
+    if (camera.position.z < -200) { travel = 0; }
+    camera.lookAt(camera.position.x * 0.4 + Math.sin(t * 0.3) * 2.5, 8.5 + Math.sin(t * 0.5) * 1.2, camera.position.z - 40);
+    // mirror follows camera
+    mirror.position.z = 0;
+    // signs flicker
+    for (var i = 0; i < signs.length; i++) {
+      var s = signs[i];
+      var k = s.base;
+      if (s.flicker) {
+        var fl = Math.sin(t * 23 + s.ph) * Math.sin(t * 7.3 + s.ph * 2);
+        k *= fl > 0.72 ? 0.35 : 1;
+      }
+      s.mesh.material.opacity = k;
+    }
+    for (var g = 0; g < glows.length; g++) {
+      var gl = glows[g];
+      if (gl.kind === "blink") gl.mesh.visible = Math.sin(t * 2.2 + gl.phase) > -0.2;
+      else gl.mesh.material.opacity = 0.24 + 0.12 * Math.sin(t * 1.7 + gl.phase);
+    }
+    // rain fall
+    var pos = rainGeo.attributes.position.array;
+    for (var r = 0; r < RAIN; r++) {
+      var vy = 26 + (r % 7);
+      pos[r * 6 + 1] -= vy * dt;
+      pos[r * 6 + 4] -= vy * dt;
+      if (pos[r * 6 + 1] < 0) {
+        var ny = 60;
+        pos[r * 6 + 1] = ny; pos[r * 6 + 4] = ny - 1.6;
+      }
+      // keep rain near camera
+      var rz = pos[r * 6 + 2];
+      if (rz > camera.position.z + 8) {
+        var nrz = rz - 90; pos[r * 6 + 2] = nrz; pos[r * 6 + 5] = nrz;
+      }
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+    // flying cars
+    for (var c = 0; c < cars.length; c++) {
+      var car = cars[c];
+      car.z += car.dir * car.speed * dt;
+      car.y += Math.sin(t * 1.4 + car.wob) * 0.004;
+      if (car.z > 40) car.z = -150;
+      if (car.z < -170) car.z = 35;
+      car.mesh.position.set(car.x + Math.sin(t * 0.6 + car.wob) * 1.2, car.y, car.z);
+      car.mesh.rotation.z = Math.sin(t * 1.8 + car.wob) * 0.08;
+      car.mesh.visible = Math.abs(car.z - camera.position.z) < 90;
+    }
+    renderer.render(scene, camera);
+  }
+  window.addEventListener("resize", function () {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  animate();
+})();
+</script>
+</body>
+</html>
