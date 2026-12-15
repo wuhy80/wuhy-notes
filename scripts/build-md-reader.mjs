@@ -137,6 +137,8 @@ export async function buildReader({ content, out }) {
     }
     // 模型横评（13 道编程题）：对比台和各模型的单文件产出整目录发布到 /static/demos/arena-13/
     copyTree(path.join(demoAssets, 'arena-13'), 'static/demos/arena-13');
+    // AI 十项全能网页复现：6 道网页设计题的对比台与单文件产出发布到 /static/demos/arena-decathlon/
+    copyTree(path.join(demoAssets, 'arena-decathlon'), 'static/demos/arena-decathlon');
     // Forma 参数化模型：交互页按相对路径加载 GLB，随页面一起发布到 /static/demos/forma-3d/
     const formaModels = path.join(VAULT, 'AI开发Demo/forma-3d');
     for (const name of ['space-elevator.glb', 'knife-assembly.glb', 'knife-exploded.glb']) {
