@@ -139,6 +139,12 @@ export async function buildReader({ content, out }) {
     copyTree(path.join(demoAssets, 'arena-13'), 'static/demos/arena-13');
     // AI 十项全能网页复现：6 道网页设计题的对比台与单文件产出发布到 /static/demos/arena-decathlon/
     copyTree(path.join(demoAssets, 'arena-decathlon'), 'static/demos/arena-decathlon');
+    // Pelican Vice：原创 3D 鹈鹕偷车游戏，直接打开 index.html 即可运行。
+    const pelicanDir = path.join(demoAssets, 'pelican-vice');
+    for (const name of ['index.html', 'style.css', 'game.mjs', 'README.md', 'preview-desktop.png', 'preview-mobile.png', 'preview-chase.png']) {
+      const full = path.join(pelicanDir, name);
+      if (fs.existsSync(full)) write('static/demos/pelican-vice/' + name, fs.readFileSync(full));
+    }
     // Forma 参数化模型：交互页按相对路径加载 GLB，随页面一起发布到 /static/demos/forma-3d/
     const formaModels = path.join(VAULT, 'AI开发Demo/forma-3d');
     for (const name of ['space-elevator.glb', 'knife-assembly.glb', 'knife-exploded.glb']) {

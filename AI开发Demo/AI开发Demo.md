@@ -8,7 +8,7 @@ tags:
   - 专题
 type: moc
 created: 2026-11-22
-updated: 2026-12-15
+updated: 2026-12-17
 status: active
 ---
 
@@ -25,12 +25,16 @@ status: active
 | Forma 3D 孪生（CAD 底模 + 实时动画） | <https://wuhy-notes.pages.dev/static/demos/forma-3d-twin.html> | `assets/forma-3d-twin.html` |
 | 13 道编程题横评 · 模型对比台 | <https://wuhy-notes.pages.dev/static/demos/arena-13/> | `assets/arena-13/index.html` |
 | AI 十项全能 · 6 道网页题复现 | <https://wuhy-notes.pages.dev/static/demos/arena-decathlon/> | `assets/arena-decathlon/index.html` |
+| Pelican Vice · 鹈鹕偷车 3D 游戏 | <https://wuhy-notes.pages.dev/static/demos/pelican-vice/> | `assets/pelican-vice/index.html` |
 
 > [!note] 模型对比台
 > 2026-12 横评的产物：13 道题，每个模型一个子目录（现有 GLM-5.4 与 deepseek-flash），左右方向键切题，各模型的单文件产出并排原样运行。题目、视频数据和加入新模型的方法见 [[2026-12 GPT-5.3-Codex 对 GPT-6.3-Astra（13 道编程题）]]。
 
 > [!note] AI 十项全能网页复现
 > 2026-12 整理 B 站视频 [[2026-12 AI十项全能 · DeepSeek flash 1214 视频整理与网页复现]] 时，把其中 6 道网页设计题（AE 动效编辑器、动态路由塔防、果冻冲击与造浪水槽、太阳雨渔港 3D、星际战舰编队、操作系统嵌套）做成了可交互单文件网页，放在 `assets/arena-decathlon/`，入口为对比台；为简化复现，非官方提交。
+
+> [!note] Pelican Vice · 原创 3D 游戏
+> 2026-12 新增的完整可玩 3D 游戏：在原创城市 Marigold Shores 的海岸大道上，骑自行车的鹈鹕 Sonny Beaks 抢车、踢飞其他鹈鹕并甩掉 Bay Patrol。支持键鼠与触屏，含 5 段循环 Vice List 合约、断视线和 Spray & Pray 两种脱身方式、被捕/暂停/重开流程、本地纪录，以及原创程序化配乐《Marigold Shores Shuffle》。全部资产由代码生成，无外部依赖；双击 `assets/pelican-vice/index.html` 即可游玩，说明见 `assets/pelican-vice/README.md`。
 
 > [!note] 两种 Demo 的区别
 > 前三个是 Three.js 手写场景（带交互与动画）；Forma 系列是**参数化建模**产物——声明式脚本生成水密网格、GLB 模型、四视图渲染和 SVG 工程图，源码在 `forma-3d/`，可用 `npx forma-3d` 复现。`forma-3d.html` 用 `<model-viewer>` 提供可拖拽的实时预览，`forma-3d-twin.html` 把同一批 GLB 接进 Three.js，叠加轿厢运行、信标旋转、工序扫描与流向箭头动画。
