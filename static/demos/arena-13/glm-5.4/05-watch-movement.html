@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>机械表机芯 · 齿轮与时间</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; color: #ecdfc4;
+               background: radial-gradient(circle at 50% 42%, #2a2e3a, #0a0b0f 72%);
+               font-family: system-ui, "Microsoft YaHei", sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .hud { position: fixed; left: 18px; bottom: 16px; padding: 10px 14px 11px; border-radius: 12px;
+         background: rgba(10, 12, 20, 0.58); border: 1px solid rgba(232, 192, 120, 0.26);
+         backdrop-filter: blur(4px); font-size: 12.5px; line-height: 1.75; pointer-events: none; user-select: none; }
+  .hud .t { font-size: 24px; letter-spacing: .06em; color: #fff3d6; font-variant-numeric: tabular-nums; }
+  .hud b { color: #ffd98a; font-weight: 600; }
+  .hud span { display: inline-block; margin-right: 14px; }
+  @media (max-width: 860px) { .hud { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+  <div class="t" id="tTime">00:00:00</div>
+  <div><b>发条盒</b> 72 齿 · 1 转 / 5 分　<b>中心轮</b> 64 齿 · 1 转 / 小时　<b>三轮</b> 60 齿 · 1 转 / 7.5 分</div>
+  <div><b>四轮</b> 80 齿 · 1 转 / 分（秒针）　<b>擒纵轮</b> 15 齿 · 1 转 / 6 秒　<b>摆频</b> 9000 次 / 小时</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  var elTime = document.getElementById('tTime');
+  var TAU = Math.PI * 2, D2R = Math.PI / 180;
+
+  // ---------- 设计坐标：1000 × 1000，表盘中心在 (500, 500) ----------
+  var C  = { x: 500,    y: 500 };      // 中心轮（分针）
+  var B  = { x: 384.2,  y: 384.2 };    // 发条盒
+  var T  = { x: 576.37, y: 576.37 };   // 三轮
+  var F  = { x: 648.62, y: 557.02 };   // 四轮（秒）
+  var E  = { x: 648.62, y: 495.42 };   // 擒纵轮
+  var P  = { x: E.x + 54, y: E.y };    // 叉摆杆轴
+  var BC = { x: P.x + 41, y: P.y };    // 摆轮
+
+  // 两轮啮合：中心距 = 模数 × (齿数和) / 2；从动轮相位由连心线角度与齿数决定，
+  // 保证主动轮的齿正好插在从动轮的齿槽里（所有齿轮在 rot = 0 时都有一个齿指向角度 0）
+  function psi(a, b) { return Math.atan2(b.y - a.y, b.x - a.x); }
+  function driven(rotA, Na, Nb, ps) { return -rotA * Na / Nb + ps * (1 + Na / Nb) + Math.PI - Math.PI / Nb; }
+
+  // ---------- 齿轮贴图（只生成一次） ----------
+  function goldGrad(g, r) {
+    var gr = g.createLinearGradient(-r, -r, r, r);
+    gr.addColorStop(0, '#8a5a28'); gr.addColorStop(0.3, '#f0c878'); gr.addColorStop(0.5, '#fff1c9');
+    gr.addColorStop(0.72, '#d5983f'); gr.addColorStop(1, '#6d441a');
+    return gr;
+  }
+  function steelGrad(g, r) {
+    var gr = g.createLinearGradient(-r, -r, r, r);
+    gr.addColorStop(0, '#5a6472'); gr.addColorStop(0.45, '#e9eff6'); gr.addColorStop(0.62, '#9aa7b6'); gr.addColorStop(1, '#3e4652');
+    return gr;
+  }
+  function gearPath(g, N, m) {
+    var rp = m * N / 2, ra = rp + m, rf = rp - 1.25 * m, p = TAU / N;
+    g.beginPath();
+    for (var k = 0; k < N; k++) {
+      var a = k * p;
+      var x0 = Math.cos(a - p * 0.30) * rf, y0 = Math.sin(a - p * 0.30) * rf;
+      if (k === 0) g.moveTo(x0, y0); else g.lineTo(x0, y0);
+      g.lineTo(Math.cos(a - p * 0.16) * ra, Math.sin(a - p * 0.16) * ra);
+      g.lineTo(Math.cos(a + p * 0.16) * ra, Math.sin(a + p * 0.16) * ra);
+      g.lineTo(Math.cos(a + p * 0.30) * rf, Math.sin(a + p * 0.30) * rf);
+      g.arc(0, 0, rf, a + p * 0.30, a + p * 0.70);          // 齿根圆弧
+    }
+    g.closePath();
+  }
+  function escapePath(g) {                                  // 擒纵轮：15 枚向转动方向倾斜的棍齿
+    var N = 15, ra = 34, rf = 25, p = TAU / N;
+    g.beginPath();
+    for (var k = 0; k < N; k++) {
+      var a = k * p;
+      var pts = [[rf, a + 0.44 * p], [ra, a - 0.08 * p], [ra * 0.94, a + 0.05 * p], [rf * 1.06, a + 0.22 * p]];
+      for (var q = 0; q < 4; q++) {
+        var x = Math.cos(pts[q][1]) * pts[q][0], y = Math.sin(pts[q][1]) * pts[q][0];
+        if (k === 0 && q === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.arc(0, 0, rf, a + 0.22 * p, a + p + 0.44 * p);
+    }
+    g.closePath();
+  }
+  function sprite(size, fn) {
+    var c = document.createElement('canvas'); c.width = c.height = size;
+    var g = c.getContext('2d'); g.translate(size / 2, size / 2); fn(g);
+    return c;
+  }
+  function wheelSprite(N, m, spokes, rim) {
+    var rp = m * N / 2, ra = rp + m;
+    return sprite(Math.ceil(ra * 2 + 30), function (g) {
+      gearPath(g, N, m);
+      g.fillStyle = goldGrad(g, ra); g.fill();
+      g.lineWidth = 1.1; g.strokeStyle = 'rgba(255,244,214,0.7)'; g.stroke();
+      if (spokes) {
+        var rimIn = rp - 1.25 * m - rim, hub = Math.max(7, rp * 0.17), sw = Math.max(6, rp * 0.075);
+        g.globalCompositeOperation = 'destination-out';
+        for (var k = 0; k < spokes; k++) {                   // 轮辐之间镂空
+          var a0 = k * TAU / spokes, a1 = (k + 1) * TAU / spokes, hA = (sw / 2) / ((hub + rimIn) / 2);
+          g.beginPath();
+          g.arc(0, 0, rimIn, a0 + hA, a1 - hA);
+          g.arc(0, 0, hub, a1 - hA, a0 + hA, true);
+          g.closePath(); g.fill();
+        }
+        g.globalCompositeOperation = 'source-over';
+        g.beginPath(); g.arc(0, 0, (rimIn + ra) / 2, -2.7, -1.1);
+        g.strokeStyle = 'rgba(255,255,255,0.26)'; g.lineWidth = rim * 0.45; g.stroke();
+        g.beginPath(); g.arc(0, 0, hub, 0, TAU); g.fillStyle = goldGrad(g, hub * 2); g.fill();
+      }
+    });
+  }
+  function pinionSprite(N, m) {
+    var rp = m * N / 2, ra = rp + m;
+    return sprite(Math.ceil(ra * 2 + 26), function (g) {
+      gearPath(g, N, m);
+      g.fillStyle = steelGrad(g, ra); g.fill();
+      g.lineWidth = 0.9; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.stroke();
+      g.beginPath(); g.arc(0, 0, Math.max(2.2, rp * 0.3), 0, TAU); g.fillStyle = '#2b313a'; g.fill();
+    });
+  }
+  function escapeSprite() {
+    return sprite(100, function (g) {
+      escapePath(g);
+      g.fillStyle = steelGrad(g, 34); g.fill();
+      g.lineWidth = 0.8; g.strokeStyle = 'rgba(255,255,255,0.55)'; g.stroke();
+      g.globalCompositeOperation = 'destination-out';
+      for (var k = 0; k < 5; k++) {
+        var a0 = k * TAU / 5, a1 = (k + 1) * TAU / 5;
+        g.beginPath(); g.arc(0, 0, 19, a0 + 0.2, a1 - 0.2); g.arc(0, 0, 6, a1 - 0.2, a0 + 0.2, true); g.closePath(); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+      g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.fillStyle = steelGrad(g, 12); g.fill();
+    });
+  }
+
+  // 模数：发条盒副 4.2，中心轮副 3.0，三轮副 2.2，四轮副 1.4
+  var SPR = {
+    barrel:  wheelSprite(72, 4.2, 0, 0),
+    cPinion: pinionSprite(6, 4.2), cWheel: wheelSprite(64, 3.0, 5, 10),
+    tPinion: pinionSprite(8, 3.0), tWheel: wheelSprite(60, 2.2, 4, 8),
+    fPinion: pinionSprite(8, 2.2), fWheel: wheelSprite(80, 1.4, 4, 6),
+    ePinion: pinionSprite(8, 1.4), escape: escapeSprite()
+  };
+
+  // ---------- 绘制辅助 ----------
+  function rr(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+    g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+    g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+  }
+  function jewel(x, y, r) {
+    var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+    g.addColorStop(0, '#ff9db9'); g.addColorStop(0.5, '#dc1f55'); g.addColorStop(1, '#6e0a26');
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r + 3, 0, TAU); ctx.strokeStyle = '#f0c878'; ctx.lineWidth = 2.2; ctx.stroke();
+  }
+  function drawWheel(spr, x, y, rot, level, alpha) {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(rot);
+    if (alpha) ctx.globalAlpha = alpha;
+    ctx.shadowColor = 'rgba(0,0,0,0.62)';
+    ctx.shadowBlur = 4 + level * 2.2;
+    ctx.shadowOffsetX = 1.5 + level * 1.1;
+    ctx.shadowOffsetY = 2.5 + level * 1.4;
+    ctx.drawImage(spr, -spr.width / 2, -spr.height / 2);
+    ctx.restore();
+  }
+
+  function drawBarrel(rot) {
+    ctx.save();
+    ctx.translate(B.x, B.y); ctx.rotate(rot);
+    ctx.beginPath(); ctx.arc(0, 0, 141, 0, TAU); ctx.fillStyle = '#1c1308'; ctx.fill();     // 盒内暗腔
+    ctx.strokeStyle = '#b9c4d1'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';                 // 盘好的发条
+    ctx.beginPath();
+    for (var a = 0; a <= TAU * 5.5; a += 0.1) {
+      var r = 18 + a / (TAU * 5.5) * 88, x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (a === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 141, 0, TAU); ctx.arc(0, 0, 112, TAU, 0, true); ctx.fillStyle = '#d7a552'; ctx.fill();  // 盒壁
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 112, 0.9, TAU - 2.4); ctx.closePath(); ctx.fillStyle = goldGrad(ctx, 112); ctx.fill(); // 盖板留一个扇形缺口
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.fillStyle = steelGrad(ctx, 30); ctx.fill();
+    ctx.fillRect(-7, -7, 14, 14);
+    ctx.restore();
+  }
+
+  function drawFork(fa) {
+    ctx.save();
+    ctx.translate(P.x, P.y); ctx.rotate(fa);
+    ctx.strokeStyle = '#d3dce7'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(-26, -23.5);
+    ctx.moveTo(0, 0); ctx.lineTo(-26, 23.5);
+    ctx.moveTo(0, 0); ctx.lineTo(27, 0);
+    ctx.moveTo(27, -6); ctx.lineTo(33, -6);
+    ctx.moveTo(27, 6); ctx.lineTo(33, 6);
+    ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#e0245a';                               // 进瓦、出瓦
+    ctx.save(); ctx.translate(-26, -23.5); ctx.rotate(-0.8); ctx.fillRect(-5, -2.2, 10, 4.4); ctx.restore();
+    ctx.save(); ctx.translate(-26, 23.5); ctx.rotate(0.8); ctx.fillRect(-5, -2.2, 10, 4.4); ctx.restore();
+    ctx.beginPath(); ctx.arc(0, 0, 4, 0, TAU); ctx.fillStyle = '#9aa7b6'; ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBalance(beta) {
+    ctx.save();
+    ctx.translate(BC.x, BC.y);
+    ctx.save();                                              // 游丝随摆动张合
+    ctx.rotate(beta * 0.3);
+    ctx.beginPath(); ctx.strokeStyle = 'rgba(126,156,204,0.95)'; ctx.lineWidth = 1.1;
+    for (var a = 0; a <= TAU * 5.2; a += 0.12) {
+      var r = 5 + a / (TAU * 5.2) * 37, x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (a === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.rotate(beta);
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 5;
+    ctx.lineWidth = 9; ctx.strokeStyle = '#ecc77e'; ctx.beginPath(); ctx.arc(0, 0, 49.5, 0, TAU); ctx.stroke();
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,248,220,0.8)'; ctx.beginPath(); ctx.arc(0, 0, 53, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#f8e2ad';
+    for (var k = 0; k < 8; k++) {
+      var an = k * TAU / 8 + TAU / 16;
+      ctx.beginPath(); ctx.arc(Math.cos(an) * 49.5, Math.sin(an) * 49.5, 3, 0, TAU); ctx.fill();
+    }
+    ctx.strokeStyle = '#ecc77e'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-45, 0); ctx.lineTo(45, 0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fillStyle = '#c9924a'; ctx.fill();
+    ctx.beginPath(); ctx.arc(-13, 0, 2.6, 0, TAU); ctx.fillStyle = '#e0245a'; ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCase() {
+    var g = ctx.createLinearGradient(0, 0, 1000, 1000);
+    g.addColorStop(0, '#f7d9b0'); g.addColorStop(0.35, '#d9a066'); g.addColorStop(0.6, '#a86a38'); g.addColorStop(1, '#6e3f1c');
+    ctx.fillStyle = g;
+    rr(ctx, 352, -78, 74, 120, 22); ctx.fill();               // 四只表耳
+    rr(ctx, 574, -78, 74, 120, 22); ctx.fill();
+    rr(ctx, 352, 958, 74, 120, 22); ctx.fill();
+    rr(ctx, 574, 958, 74, 120, 22); ctx.fill();
+    rr(ctx, 985, 476, 58, 48, 12); ctx.fill();                // 表冠
+    ctx.strokeStyle = 'rgba(90,50,20,0.5)'; ctx.lineWidth = 2;
+    for (var i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(996 + i * 10, 480); ctx.lineTo(996 + i * 10, 520); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(500, 500, 500, 0, TAU); ctx.fill();
+    var g2 = ctx.createLinearGradient(0, 0, 1000, 1000);
+    g2.addColorStop(0, '#fff1d9'); g2.addColorStop(0.5, '#c48a50'); g2.addColorStop(1, '#7c4720');
+    ctx.beginPath(); ctx.arc(500, 500, 470, 0, TAU); ctx.fillStyle = g2; ctx.fill();
+  }
+
+  function drawPlate() {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(500, 500, 438, 0, TAU); ctx.clip();
+    var pg = ctx.createRadialGradient(430, 420, 40, 500, 500, 440);
+    pg.addColorStop(0, '#33405f'); pg.addColorStop(1, '#0d1426');
+    ctx.fillStyle = pg; ctx.fillRect(0, 0, 1000, 1000);
+    ctx.save();                                              // 日内瓦纹
+    ctx.translate(500, 500); ctx.rotate(-0.55);
+    for (var x = -700; x < 700; x += 92) {
+      ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.fillRect(x, -700, 46, 1400);
+      ctx.fillStyle = 'rgba(0,0,0,0.09)'; ctx.fillRect(x + 46, -700, 46, 1400);
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawHand(angle, len, wBase, wTip, tail, color) {
+    ctx.save();
+    ctx.translate(500, 500); ctx.rotate(angle);
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 9; ctx.shadowOffsetX = 5; ctx.shadowOffsetY = 10;
+    ctx.beginPath();
+    ctx.moveTo(-tail, -wBase * 0.55); ctx.lineTo(len * 0.82, -wTip / 2); ctx.lineTo(len, 0);
+    ctx.lineTo(len * 0.82, wTip / 2); ctx.lineTo(-tail, wBase * 0.55);
+    ctx.closePath();
+    var g = ctx.createLinearGradient(0, -wBase / 2, 0, wBase / 2);
+    g.addColorStop(0, '#fff3d8'); g.addColorStop(0.5, color); g.addColorStop(1, '#7d4a1e');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.beginPath(); ctx.moveTo(-tail * 0.6, 0); ctx.lineTo(len * 0.95, 0);        // 棱线
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.restore();
+  }
+
+  // ---------- 每帧 ----------
+  var W = 0, H = 0, DPR = 1, scale = 1, ox = 0, oy = 0;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.max(2, Math.floor(W * DPR));
+    cv.height = Math.max(2, Math.floor(H * DPR));
+    scale = Math.min(W / 1100, H / 1040);
+    ox = (W - 1040 * scale) / 2;
+    oy = (H - 1000 * scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function frame() {
+    requestAnimationFrame(frame);
+
+    // 时间：秒针每拍跳一次，每秒 2.5 拍（9000 次/小时）
+    var now = new Date();
+    var hh = now.getHours(), mm = now.getMinutes();
+    var sec = now.getSeconds() + now.getMilliseconds() / 1000;
+    var beat = Math.floor(sec * 2.5);
+    var frac = sec * 2.5 - beat;
+    var eased = 1 - Math.pow(1 - Math.min(1, frac / 0.14), 3);
+    var stepped = (beat + eased) / 2.5;
+    var tQ = hh * 3600 + mm * 60 + stepped;                  // 被「拍」量化的时间
+
+    // 轮系：中心轮 1 转/小时，往后每级由齿数比推出
+    var thC = TAU * tQ / 3600;
+    var thB = driven(thC, 6, 72, psi(C, B));
+    var thT = driven(thC, 64, 8, psi(C, T));
+    var thF = driven(thT, 60, 8, psi(T, F));
+    var thE = driven(thF, 80, 8, psi(F, E));
+
+    var s0 = beat % 2 ? 1 : -1;                              // 叉杆：每拍在两个卡位间摆动
+    var forkA = (s0 + (eased * (-2 * s0))) * 4 * D2R;
+    var beta = 250 * D2R * Math.sin(TAU * 1.25 * sec);       // 摆轮：2.5 Hz 往复
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(DPR * scale, 0, 0, DPR * scale, DPR * ox, DPR * oy);
+
+    drawCase();
+    drawPlate();
+
+    // 轮系自下而上：发条盒 → 中心轮 → 三轮 → 四轮 → 擒纵轮
+    drawWheel(SPR.barrel, B.x, B.y, thB, 0, 1);
+    drawBarrel(thB);
+    drawWheel(SPR.cPinion, C.x, C.y, thC, 0, 1);
+    drawWheel(SPR.cWheel, C.x, C.y, thC, 1, 0.93);
+    drawWheel(SPR.tPinion, T.x, T.y, thT, 1, 1);
+    drawWheel(SPR.tWheel, T.x, T.y, thT, 2, 0.93);
+    drawWheel(SPR.fPinion, F.x, F.y, thF, 2, 1);
+    drawWheel(SPR.fWheel, F.x, F.y, thF, 3, 0.93);
+    drawWheel(SPR.ePinion, E.x, E.y, thE, 3, 1);
+    drawWheel(SPR.escape, E.x, E.y, thE, 4, 1);
+
+    drawFork(forkA);
+    drawBalance(beta);
+
+    // 摆轮夹板
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 36;
+    ctx.beginPath(); ctx.moveTo(938, BC.y + 5); ctx.lineTo(BC.x + 2, BC.y + 5); ctx.stroke();
+    ctx.strokeStyle = '#c9924a'; ctx.lineWidth = 34;
+    ctx.beginPath(); ctx.moveTo(936, BC.y); ctx.lineTo(BC.x, BC.y); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,240,200,0.35)'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(930, BC.y - 8); ctx.lineTo(BC.x + 30, BC.y - 8); ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(905, BC.y, 9, 0, TAU); ctx.fillStyle = steelGrad(ctx, 18); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(898, BC.y); ctx.lineTo(912, BC.y); ctx.strokeStyle = '#2b313a'; ctx.lineWidth = 2; ctx.stroke();
+
+    jewel(T.x, T.y, 6); jewel(F.x, F.y, 5.5); jewel(E.x, E.y, 4.5); jewel(P.x, P.y, 4); jewel(BC.x, BC.y, 6);
+
+    // 表镜：淡蓝反光
+    var gl = ctx.createRadialGradient(380, 360, 30, 500, 500, 440);
+    gl.addColorStop(0, 'rgba(170,205,255,0.10)'); gl.addColorStop(0.7, 'rgba(80,120,200,0.05)'); gl.addColorStop(1, 'rgba(0,0,10,0.30)');
+    ctx.beginPath(); ctx.arc(500, 500, 438, 0, TAU); ctx.fillStyle = gl; ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(500, 500, 410, 0, TAU);
+    ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 34; ctx.stroke();
+    ctx.restore();
+
+    // 表盘圈：分钟刻度与时标
+    ctx.beginPath(); ctx.arc(500, 500, 438, 0, TAU); ctx.arc(500, 500, 372, TAU, 0, true);
+    ctx.fillStyle = 'rgba(9,14,34,0.80)'; ctx.fill();
+    ctx.save(); ctx.translate(500, 500);
+    ctx.strokeStyle = '#e9dcc0'; ctx.lineWidth = 1.6;
+    for (var i = 0; i < 60; i++) {
+      var a = i * TAU / 60, long = i % 5 === 0;
+      ctx.save(); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(0, -432); ctx.lineTo(0, long ? -412 : -422); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#f0c878';
+    for (var h = 0; h < 12; h++) {
+      ctx.save(); ctx.rotate(h * TAU / 12);
+      ctx.beginPath(); ctx.moveTo(-7, -406); ctx.lineTo(7, -406); ctx.lineTo(4.5, -376); ctx.lineTo(-4.5, -376); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 指针：时、分、秒（秒针随擒纵一跳一跳）
+    var hAng = TAU * ((hh % 12) + mm / 60 + stepped / 3600) / 12;
+    var mAng = TAU * (mm + stepped / 60) / 60;
+    var sAng = TAU * stepped / 60;
+    drawHand(hAng, 232, 20, 7, 26, '#c98f4c');
+    drawHand(mAng, 346, 16, 4.5, 30, '#c98f4c');
+    ctx.save();
+    ctx.translate(500, 500); ctx.rotate(sAng);
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 8;
+    ctx.strokeStyle = '#3d6fd8'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-48, 0); ctx.lineTo(356, 0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(-48, 0, 9, 0, TAU); ctx.fillStyle = '#3d6fd8'; ctx.fill();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(500, 500, 13, 0, TAU); ctx.fillStyle = goldGrad(ctx, 26); ctx.fill();
+    ctx.beginPath(); ctx.arc(500, 500, 4, 0, TAU); ctx.fillStyle = '#3d6fd8'; ctx.fill();
+
+    elTime.textContent = ('0' + hh).slice(-2) + ':' + ('0' + mm).slice(-2) + ':' + ('0' + now.getSeconds()).slice(-2);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

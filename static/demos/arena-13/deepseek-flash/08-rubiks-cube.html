@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CubeLab · 魔方自动还原</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(circle at 60% 40%, #ffffff 0%, #eef2f8 55%, #dfe6f0 100%); font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; color: #17202e; }
+  canvas#gl { display: block; width: 100vw; height: 100vh; }
+  canvas#fx { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+  #panel { position: fixed; left: 22px; top: 20px; width: 258px; background: rgba(255,255,255,.82); border: 1px solid rgba(23,32,46,.1); backdrop-filter: blur(12px); border-radius: 18px; padding: 18px 18px 16px; box-shadow: 0 18px 46px rgba(30,50,90,.12); z-index: 20; }
+  #panel h1 { margin: 0; font-size: 15px; letter-spacing: .04em; display: flex; align-items: center; gap: 8px; }
+  #panel h1 b { display: inline-block; width: 18px; height: 18px; border-radius: 5px; background: conic-gradient(#e63946 0 25%, #ffd400 0 50%, #1faa59 0 75%, #2563eb 0); }
+  #panel .sub { font-size: 11px; color: #75839a; margin: 4px 0 14px; letter-spacing: .04em; }
+  .phase-row { display: flex; gap: 5px; margin-bottom: 14px; }
+  .chip { flex: 1; text-align: center; font-size: 11px; padding: 5px 0; border-radius: 7px; background: rgba(30,50,90,.06); color: #6b7a90; transition: all .25s; }
+  .chip.on { background: #2563eb; color: #fff; box-shadow: 0 6px 14px rgba(37,99,235,.3); }
+  .chip.done { background: #dff3e8; color: #1a7f4b; }
+  .phase-main { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+  .move-big { font: 700 40px/1.1 ui-monospace, Consolas, monospace; color: #2563eb; margin: 4px 0 10px; min-height: 44px; }
+  .stat { display: flex; justify-content: space-between; font-size: 12px; color: #4f5e73; padding: 5px 0; border-top: 1px dashed rgba(23,32,46,.1); }
+  .stat b { font-family: ui-monospace, Consolas, monospace; color: #17202e; }
+  .bar { height: 5px; border-radius: 99px; background: rgba(23,32,46,.08); overflow: hidden; margin: 10px 0 2px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2563eb, #22c1c3); border-radius: 99px; transition: width .12s linear; }
+  #netbox { position: fixed; right: 22px; bottom: 20px; background: rgba(255,255,255,.82); border: 1px solid rgba(23,32,46,.1); backdrop-filter: blur(12px); border-radius: 18px; padding: 12px 14px 10px; box-shadow: 0 18px 46px rgba(30,50,90,.12); z-index: 20; }
+  #netbox .cap { font-size: 10.5px; letter-spacing: .16em; color: #75839a; margin-bottom: 6px; text-transform: uppercase; }
+  #net { display: block; width: 342px; height: 232px; }
+  #toast { position: fixed; left: 50%; top: 38%; transform: translate(-50%,-50%) scale(.8); opacity: 0; pointer-events: none; z-index: 25; background: rgba(23,32,46,.92); color: #fff; padding: 16px 30px; border-radius: 999px; font-size: 20px; font-weight: 600; letter-spacing: .08em; box-shadow: 0 20px 50px rgba(20,30,50,.35); transition: all .45s cubic-bezier(.2,1.4,.4,1); }
+  #toast.on { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #eef2f8; z-index: 60; font-size: 14px; color: #4f5e73; letter-spacing: .08em; }
+  @media (max-width: 760px) { #panel { width: 200px; padding: 12px; } #net { width: 250px; height: 170px; } #netbox { padding: 8px; } }
+</style>
+</head>
+<body>
+<div id="loading">正在加载…</div>
+<canvas id="gl"></canvas>
+<canvas id="fx"></canvas>
+<div id="panel">
+  <h1><b></b>CubeLab <span style="font-weight:400;color:#75839a;font-size:11px">3×3 SOLVER</span></h1>
+  <div class="sub">随机打乱 20 步 · 只读当前状态求解</div>
+  <div class="phase-row"><span class="chip" data-k="0">打乱</span><span class="chip" data-k="1">定向</span><span class="chip" data-k="2">归位</span><span class="chip" data-k="3">完成</span></div>
+  <p class="phase-main" id="phaseText">准备中…</p>
+  <div class="move-big" id="moveBig">—</div>
+  <div class="stat"><span>当前步 / 总步数</span><b id="steps">0 / 0</b></div>
+  <div class="stat"><span>打乱步数</span><b id="scrambleN">—</b></div>
+  <div class="stat"><span>还原步数</span><b id="solveN">—</b></div>
+  <div class="stat"><span>求解耗时</span><b id="solveMs">—</b></div>
+  <div class="bar"><i id="bar"></i></div>
+</div>
+<div id="netbox"><div class="cap">实时平面展开图</div><canvas id="net" width="684" height="464"></canvas></div>
+<div id="toast">还原成功！</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>if (!window.THREE) document.write('<scr' + 'ipt src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');</script>
+<script>if (!window.THREE) document.write('<scr' + 'ipt src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+<script>
+(function () {
+  "use strict";
+  var loading = document.getElementById("loading");
+  if (!window.THREE) { loading.textContent = "Three.js 加载失败：需要联网从 CDN 读取 three.min.js。"; return; }
+  // ===================== 魔方状态与两阶段求解器 =====================
+  var MOVES = [
+    { n: "U", cp: [3,0,1,2,4,5,6,7], co: [0,0,0,0,0,0,0,0], ep: [3,0,1,2,4,5,6,7,8,9,10,11], eo: [0,0,0,0,0,0,0,0,0,0,0,0] },
+    { n: "R", cp: [4,1,2,0,7,5,6,3], co: [2,0,0,1,1,0,0,2], ep: [8,1,2,3,11,5,6,7,4,9,10,0], eo: [0,0,0,0,0,0,0,0,0,0,0,0] },
+    { n: "F", cp: [1,5,2,3,0,4,6,7], co: [1,2,0,0,2,1,0,0], ep: [0,9,2,3,4,8,6,7,1,5,10,11], eo: [0,1,0,0,0,1,0,0,1,1,0,0] },
+    { n: "D", cp: [0,1,2,3,5,6,7,4], co: [0,0,0,0,0,0,0,0], ep: [0,1,2,3,5,6,7,4,8,9,10,11], eo: [0,0,0,0,0,0,0,0,0,0,0,0] },
+    { n: "L", cp: [0,2,6,3,4,1,5,7], co: [0,1,2,0,0,2,1,0], ep: [0,1,10,3,4,5,9,7,8,2,6,11], eo: [0,0,0,0,0,0,0,0,0,0,0,0] },
+    { n: "B", cp: [0,1,3,7,4,5,2,6], co: [0,0,1,2,0,0,2,1], ep: [0,1,2,11,4,5,6,10,8,9,3,7], eo: [0,0,0,1,0,0,0,1,0,0,1,1] }
+  ];
+  function identity() { return { cp: [0,1,2,3,4,5,6,7], co: [0,0,0,0,0,0,0,0], ep: [0,1,2,3,4,5,6,7,8,9,10,11], eo: [0,0,0,0,0,0,0,0,0,0,0,0] }; }
+  function applyMove(s, m) {
+    var r = { cp: new Array(8), co: new Array(8), ep: new Array(12), eo: new Array(12) };
+    for (var i = 0; i < 8; i++) { r.cp[i] = s.cp[m.cp[i]]; r.co[i] = (s.co[m.cp[i]] + m.co[i]) % 3; }
+    for (var j = 0; j < 12; j++) { r.ep[j] = s.ep[m.ep[j]]; r.eo[j] = (s.eo[m.ep[j]] + m.eo[j]) % 2; }
+    return r;
+  }
+  var ALL = [];
+  for (var fi = 0; fi < 6; fi++) {
+    var m0 = MOVES[fi];
+    var m2 = applyMove(applyMove(identity(), m0), m0);
+    var m3 = applyMove(m2, m0);
+    ALL.push({ n: m0.n, face: fi, cp: m0.cp, co: m0.co, ep: m0.ep, eo: m0.eo });
+    ALL.push({ n: m0.n + "2", face: fi, cp: m2.cp, co: m2.co, ep: m2.ep, eo: m2.eo });
+    ALL.push({ n: m0.n + "'", face: fi, cp: m3.cp, co: m3.co, ep: m3.ep, eo: m3.eo });
+  }
+  var PHASE2 = [0, 1, 2, 9, 10, 11, 4, 7, 13, 16];
+  function encodeTwist(s) { var v = 0; for (var i = 0; i < 7; i++) v = v * 3 + s.co[i]; return v; }
+  function decodeTwist(v) { var co = new Array(8), sum = 0; for (var i = 6; i >= 0; i--) { co[i] = v % 3; v = (v / 3) | 0; sum += co[i]; } co[7] = (3 - sum % 3) % 3; return co; }
+  function encodeFlip(s) { var v = 0; for (var i = 0; i < 11; i++) v = v * 2 + s.eo[i]; return v; }
+  function decodeFlip(v) { var eo = new Array(12), sum = 0; for (var i = 10; i >= 0; i--) { eo[i] = v & 1; v >>= 1; sum += eo[i]; } eo[11] = sum & 1; return eo; }
+  var maskToIdx = new Int16Array(4096).fill(-1), idxToMask = [];
+  (function () {
+    for (var a = 0; a < 12; a++) for (var b = a + 1; b < 12; b++) for (var c = b + 1; c < 12; c++) for (var d = c + 1; d < 12; d++) {
+      var mask = (1 << a) | (1 << b) | (1 << c) | (1 << d);
+      maskToIdx[mask] = idxToMask.length; idxToMask.push(mask);
+    }
+  })();
+  var SLICE_GOAL = maskToIdx[(1 << 8) | (1 << 9) | (1 << 10) | (1 << 11)];
+  var posMap = ALL.map(function (m) { var map = new Array(12); for (var i = 0; i < 12; i++) map[m.ep[i]] = i; return map; });
+  function sliceMaskOf(s) { var mask = 0; for (var i = 0; i < 12; i++) if (s.ep[i] >= 8) mask |= 1 << i; return mask; }
+  function moveMask(mask, map) { var nm = 0; for (var i = 0; i < 12; i++) if (mask & (1 << i)) nm |= 1 << map[i]; return nm; }
+  var fact = [1, 1, 2, 6, 24, 120, 720, 5040, 40320];
+  function permRank(p) { var r = 0, n = p.length; for (var i = 0; i < n; i++) { var c = 0; for (var j = i + 1; j < n; j++) if (p[j] < p[i]) c++; r += c * fact[n - 1 - i]; } return r; }
+  function permUnrank(r, n) { var avail = []; for (var i = 0; i < n; i++) avail.push(i); var p = new Array(n); for (var k = 0; k < n; k++) { var f = fact[n - 1 - k]; var idx = (r / f) | 0; r %= f; p[k] = avail.splice(idx, 1)[0]; } return p; }
+  var twMove = [], flMove = [], slMove = [];
+  for (var mi = 0; mi < 18; mi++) { twMove.push(new Int16Array(2187)); flMove.push(new Int16Array(2048)); slMove.push(new Int16Array(495)); }
+  for (var mi2 = 0; mi2 < 18; mi2++) {
+    var mm = ALL[mi2];
+    for (var t = 0; t < 2187; t++) { var co = decodeTwist(t), nt = 0; for (var i1 = 0; i1 < 7; i1++) nt = nt * 3 + ((co[mm.cp[i1]] + mm.co[i1]) % 3); twMove[mi2][t] = nt; }
+    for (var f2 = 0; f2 < 2048; f2++) { var eo = decodeFlip(f2), nf = 0; for (var i2 = 0; i2 < 11; i2++) nf = nf * 2 + ((eo[mm.ep[i2]] + mm.eo[i2]) & 1); flMove[mi2][f2] = nf; }
+    var map = posMap[mi2];
+    for (var si = 0; si < 495; si++) slMove[mi2][si] = maskToIdx[moveMask(idxToMask[si], map)];
+  }
+  var cpMove = [], epMove = [], spMove = [];
+  for (var pm = 0; pm < 10; pm++) { cpMove.push(new Int32Array(40320)); epMove.push(new Int32Array(40320)); spMove.push(new Int16Array(24)); }
+  var spPerms = []; for (var spi = 0; spi < 24; spi++) spPerms.push(permUnrank(spi, 4));
+  for (var pm2 = 0; pm2 < 10; pm2++) {
+    var mp = ALL[PHASE2[pm2]];
+    for (var r = 0; r < 40320; r++) {
+      var p = permUnrank(r, 8), np = new Array(8), ne = new Array(8);
+      for (var i3 = 0; i3 < 8; i3++) { np[i3] = p[mp.cp[i3]]; ne[i3] = p[mp.ep[i3]]; }
+      cpMove[pm2][r] = permRank(np); epMove[pm2][r] = permRank(ne);
+    }
+    for (var r2 = 0; r2 < 24; r2++) { var pp = spPerms[r2], nsp = new Array(4); for (var i4 = 0; i4 < 4; i4++) nsp[i4] = pp[mp.ep[i4 + 8] - 8]; spMove[pm2][r2] = permRank(nsp); }
+  }
+  function bfs(size, goalIdx, moves, expand) {
+    var dist = new Uint8Array(size).fill(255), queue = new Int32Array(size), head = 0, tail = 0;
+    dist[goalIdx] = 0; queue[tail++] = goalIdx;
+    while (head < tail) {
+      var cur = queue[head++], d = dist[cur] + 1;
+      for (var k = 0; k < moves; k++) {
+        var nx = expand(cur, k);
+        if (dist[nx] === 255) { dist[nx] = d; queue[tail++] = nx; }
+      }
+    }
+    return dist;
+  }
+  var S495 = 495;
+  var prune1 = bfs(2187 * S495, SLICE_GOAL, 18, function (cur, k) { return twMove[k][(cur / S495) | 0] * S495 + slMove[k][cur % S495]; });
+  var prune2 = bfs(2048 * S495, SLICE_GOAL, 18, function (cur, k) { return flMove[k][(cur / S495) | 0] * S495 + slMove[k][cur % S495]; });
+  var prune3 = bfs(40320 * 24, 0, 10, function (cur, k) { return cpMove[k][(cur / 24) | 0] * 24 + spMove[k][cur % 24]; });
+  var prune4 = bfs(40320 * 24, 0, 10, function (cur, k) { return epMove[k][(cur / 24) | 0] * 24 + spMove[k][cur % 24]; });
+  function searchPhase1(s) {
+    var tw0 = encodeTwist(s), fl0 = encodeFlip(s), sl0 = maskToIdx[sliceMaskOf(s)], path = [];
+    function dfs(tw, fl, sl, depth, lastFace) {
+      if (depth === 0) return tw === 0 && fl === 0 && sl === SLICE_GOAL;
+      if (prune1[tw * S495 + sl] > depth || prune2[fl * S495 + sl] > depth) return false;
+      for (var k = 0; k < 18; k++) {
+        var fc = ALL[k].face; if (fc === lastFace) continue;
+        if (dfs(twMove[k][tw], flMove[k][fl], slMove[k][sl], depth - 1, fc)) { path.push(k); return true; }
+      }
+      return false;
+    }
+    for (var d = 0; d <= 12; d++) { path.length = 0; if (dfs(tw0, fl0, sl0, d, -1)) return path.reverse(); }
+    throw new Error("phase1 failed");
+  }
+  function searchPhase2(s) {
+    var cp0 = permRank(s.cp), ep8 = []; for (var i = 0; i < 8; i++) ep8.push(s.ep[i]);
+    var ep0 = permRank(ep8), sp = []; for (var j = 8; j < 12; j++) sp.push(s.ep[j] - 8);
+    var sp0 = permRank(sp), path = [];
+    function dfs(cp, ep, spv, depth, lastFace) {
+      if (depth === 0) return cp === 0 && ep === 0 && spv === 0;
+      if (prune3[cp * 24 + spv] > depth || prune4[ep * 24 + spv] > depth) return false;
+      for (var k = 0; k < 10; k++) {
+        var fc = ALL[PHASE2[k]].face; if (fc === lastFace) continue;
+        if (dfs(cpMove[k][cp], epMove[k][ep], spMove[k][spv], depth - 1, fc)) { path.push(PHASE2[k]); return true; }
+      }
+      return false;
+    }
+    for (var d = 0; d <= 18; d++) { path.length = 0; if (dfs(cp0, ep0, sp0, d, -1)) return path.reverse(); }
+    throw new Error("phase2 failed");
+  }
+  function solveSplit(s) {
+    var p1 = searchPhase1(s), cur = s;
+    for (var i = 0; i < p1.length; i++) cur = applyMove(cur, ALL[p1[i]]);
+    var p2 = searchPhase2(cur);
+    return { p1: p1, p2: p2 };
+  }
+  var CUBIE_CORNERS = [[1,1,1],[-1,1,1],[-1,1,-1],[1,1,-1],[1,-1,1],[-1,-1,1],[-1,-1,-1],[1,-1,-1]];
+  function faceRotations() {
+    var axes = ["y", "x", "z", "y", "x", "z"];
+    var layers = [1, 1, 1, -1, -1, -1];
+    var res = [];
+    for (var fi = 0; fi < 6; fi++) {
+      var m = ALL[fi * 3];
+      var oldP = null, newP = null;
+      for (var k = 0; k < 8; k++) {
+        if (m.cp[k] !== k) { oldP = CUBIE_CORNERS[m.cp[k]]; newP = CUBIE_CORNERS[k]; break; }
+      }
+      var axis = axes[fi];
+      function rot(v, a) {
+        if (axis === "y") return [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)];
+        if (axis === "x") return [v[0], v[1] * Math.cos(a) - v[2] * Math.sin(a), v[1] * Math.sin(a) + v[2] * Math.cos(a)];
+        return [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]];
+      }
+      function near(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 0.01; }
+      var sign = 1;
+      if (!near(rot(oldP, Math.PI / 2), newP)) sign = -1;
+      res.push({ axis: axis, layer: layers[fi], sign: sign });
+    }
+    return res;
+  }
+  var FACE_ROT = faceRotations();
+
+  // ===================== 渲染 =====================
+  var glCanvas = document.getElementById("gl");
+  var renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.1, 100);
+  camera.position.set(5.2, 4.6, 6.6);
+  camera.lookAt(0, 0, 0);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+  var key = new THREE.DirectionalLight(0xffffff, 0.72); key.position.set(6, 10, 8); scene.add(key);
+  var fill = new THREE.DirectionalLight(0xbcd4ff, 0.4); fill.position.set(-8, -4, -6); scene.add(fill);
+
+  var cubeGroup = new THREE.Group(); scene.add(cubeGroup);
+  var pivot = new THREE.Group(); cubeGroup.add(pivot);
+  var COLORS = { white: 0xf4f6f9, yellow: 0xffd400, green: 0x1faa59, blue: 0x2563eb, red: 0xe63946, orange: 0xff7a1a, inner: 0x12151c };
+  var DARK = new THREE.MeshStandardMaterial({ color: COLORS.inner, roughness: 0.85, metalness: 0.05 });
+  function mat(color) { return new THREE.MeshStandardMaterial({ color: color, roughness: 0.38, metalness: 0.05 }); }
+  var MAT = {
+    white: mat(COLORS.white), yellow: mat(COLORS.yellow), green: mat(COLORS.green),
+    blue: mat(COLORS.blue), red: mat(COLORS.red), orange: mat(COLORS.orange)
+  };
+  var cubies = [];
+  var geo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+  function makeCubies() {
+    for (var i = cubies.length - 1; i >= 0; i--) { cubeGroup.remove(cubies[i]); }
+    cubies.length = 0;
+    while (pivot.children.length) { pivot.remove(pivot.children[0]); }
+    for (var x = -1; x <= 1; x++) for (var y = -1; y <= 1; y++) for (var z = -1; z <= 1; z++) {
+      var mats = [
+        x === 1 ? MAT.red : DARK, x === -1 ? MAT.orange : DARK,
+        y === 1 ? MAT.white : DARK, y === -1 ? MAT.yellow : DARK,
+        z === 1 ? MAT.green : DARK, z === -1 ? MAT.blue : DARK
+      ];
+      var mesh = new THREE.Mesh(geo, mats);
+      mesh.position.set(x, y, z);
+      mesh.userData = { colors: [
+        x === 1 ? COLORS.red : null, x === -1 ? COLORS.orange : null,
+        y === 1 ? COLORS.white : null, y === -1 ? COLORS.yellow : null,
+        z === 1 ? COLORS.green : null, z === -1 ? COLORS.blue : null
+      ] };
+      cubeGroup.add(mesh); cubies.push(mesh);
+    }
+  }
+  makeCubies();
+
+  var state = identity();
+  var anim = null;
+  var queue = [];
+  var phase = "boot";
+  var hud = {
+    phaseText: document.getElementById("phaseText"), moveBig: document.getElementById("moveBig"),
+    steps: document.getElementById("steps"), scrambleN: document.getElementById("scrambleN"),
+    solveN: document.getElementById("solveN"), solveMs: document.getElementById("solveMs"),
+    bar: document.getElementById("bar"), toast: document.getElementById("toast")
+  };
+  var chips = Array.prototype.slice.call(document.querySelectorAll(".chip"));
+  function setChips(active) {
+    chips.forEach(function (c, i) { c.className = "chip" + (i === active ? " on" : i < active ? " done" : ""); });
+  }
+
+  var totalMoves = 0, doneMoves = 0, p1Len = 0;
+  function updateHUD() {
+    hud.steps.textContent = doneMoves + " / " + totalMoves;
+    hud.bar.style.width = totalMoves ? (doneMoves / totalMoves * 100) + "%" : "0%";
+  }
+
+  function layerCubies(axis, layer) {
+    return cubies.filter(function (c) { return Math.round(c.position[axis]) === layer; });
+  }
+  function startMove(mi, dur, onDone) {
+    var m = ALL[mi], rot = FACE_ROT[m.face];
+    var affected = layerCubies(rot.axis, rot.layer);
+    pivot.rotation.set(0, 0, 0);
+    pivot.quaternion.identity();
+    pivot.updateMatrixWorld(true);
+    affected.forEach(function (c) { pivot.attach(c); });
+    var angle = rot.sign * Math.PI / 2 * (mi % 3 === 0 ? 1 : mi % 3 === 1 ? 2 : 3);
+    anim = { axis: rot.axis, angle: angle, t: 0, dur: dur, affected: affected, mi: mi, onDone: onDone };
+    anim.quat = new THREE.Quaternion();
+    hud.moveBig.textContent = m.n;
+  }
+  function finishMove() {
+    var a = anim;
+    pivot.setRotationFromAxisAngle(new THREE.Vector3(a.axis === "x" ? 1 : 0, a.axis === "y" ? 1 : 0, a.axis === "z" ? 1 : 0), a.angle);
+    pivot.updateMatrixWorld(true);
+    a.affected.forEach(function (c) {
+      cubeGroup.attach(c);
+      c.position.set(Math.round(c.position.x), Math.round(c.position.y), Math.round(c.position.z));
+      c.quaternion.normalize();
+    });
+    pivot.quaternion.identity(); pivot.updateMatrixWorld(true);
+    state = applyMove(state, ALL[a.mi]);
+    doneMoves++; updateHUD();
+    anim = null;
+    var cb = a.onDone; if (cb) cb();
+  }
+
+  // ---------- cycle ----------
+  var scrambleCount = 20;
+  function runScramble() {
+    phase = "scramble"; setChips(0);
+    hud.phaseText.textContent = "阶段 1 · 随机打乱";
+    var sc = { seq: [] }; var lastFace = -1;
+    var st = identity();
+    for (var i = 0; i < scrambleCount; i++) {
+      var mi; do { mi = (Math.random() * 18) | 0; } while (ALL[mi].face === lastFace);
+      lastFace = ALL[mi].face; sc.seq.push(mi); st = applyMove(st, ALL[mi]);
+    }
+    totalMoves = scrambleCount; doneMoves = 0; p1Len = 0;
+    hud.scrambleN.textContent = scrambleCount + " 步";
+    hud.solveN.textContent = "—"; hud.solveMs.textContent = "—";
+    updateHUD();
+    var idx = 0;
+    function next() {
+      if (idx >= sc.seq.length) { setTimeout(runSolve, 450); return; }
+      startMove(sc.seq[idx++], 0.15, function () { setTimeout(next, 35); });
+    }
+    next();
+  }
+  function runSolve() {
+    phase = "solve"; setChips(1);
+    hud.phaseText.textContent = "阶段 2 · 求解器计算中…";
+    var t0 = performance.now();
+    var sol = solveSplit(state);
+    var ms = Math.max(0.1, performance.now() - t0);
+    var seq = sol.p1.concat(sol.p2);
+    p1Len = sol.p1.length;
+    totalMoves = seq.length; doneMoves = 0;
+    hud.solveN.textContent = seq.length + " 步";
+    hud.solveMs.textContent = ms.toFixed(1) + " ms";
+    updateHUD();
+    var idx = 0;
+    var per = Math.max(0.11, Math.min(0.22, 6.5 / Math.max(1, seq.length)));
+    function next() {
+      if (idx >= seq.length) { onSolved(); return; }
+      if (idx < p1Len) { setChips(1); hud.phaseText.textContent = "阶段 2 · 定向（Phase 1）"; }
+      else { setChips(2); hud.phaseText.textContent = "阶段 2 · 逐层归位（Phase 2）"; }
+      startMove(seq[idx++], per, function () { setTimeout(next, 18); });
+    }
+    next();
+  }
+  function onSolved() {
+    phase = "celebrate"; setChips(3);
+    hud.phaseText.textContent = "阶段 3 · 还原完成";
+    hud.moveBig.textContent = "✦";
+    hud.toast.classList.add("on");
+    confettiBurst();
+    setTimeout(function () {
+      hud.toast.classList.remove("on");
+      setTimeout(function () { resetCycle(); }, 600);
+    }, 2800);
+  }
+  function resetCycle() {
+    phase = "reset";
+    makeCubies(); state = identity(); doneMoves = 0; totalMoves = 0; p1Len = 0;
+    hud.moveBig.textContent = "—";
+    setTimeout(runScramble, 700);
+  }
+
+  // ===================== 2D 展开图（由 3D 方块状态反推） =====================
+  var net = document.getElementById("net"), nctx = net.getContext("2d");
+  var FACE_NORMALS = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  var NET_COLORS = {}; NET_COLORS[COLORS.white] = "#f4f6f9"; NET_COLORS[COLORS.yellow] = "#ffd400"; NET_COLORS[COLORS.green] = "#1faa59"; NET_COLORS[COLORS.blue] = "#2563eb"; NET_COLORS[COLORS.red] = "#e63946"; NET_COLORS[COLORS.orange] = "#ff7a1a";
+  var _v = new THREE.Vector3();
+  function faceOfNormal(nx, ny, nz) {
+    if (nx > 0.5) return 0; if (nx < -0.5) return 1; if (ny > 0.5) return 2; if (ny < -0.5) return 3; if (nz > 0.5) return 4; return 5;
+  }
+  function cellOf(face, x, y, z) {
+    if (face === 0) return [1 - y, 1 - z];      // R
+    if (face === 1) return [1 - y, z + 1];      // L
+    if (face === 2) return [z + 1, x + 1];      // U
+    if (face === 3) return [1 - z, x + 1];      // D
+    if (face === 4) return [1 - y, x + 1];      // F
+    return [1 - y, 1 - x];                      // B
+  }
+  function readFacelets() {
+    var faces = [new Array(9), new Array(9), new Array(9), new Array(9), new Array(9), new Array(9)];
+    for (var c = 0; c < cubies.length; c++) {
+      var cb = cubies[c];
+      var x = Math.round(cb.position.x), y = Math.round(cb.position.y), z = Math.round(cb.position.z);
+      for (var f = 0; f < 6; f++) {
+        var col = cb.userData.colors[f]; if (!col) continue;
+        // local face normal for material index f: 0:+x,1:-x,2:+y,3:-y,4:+z,5:-z
+        _v.set(FACE_NORMALS[f][0], FACE_NORMALS[f][1], FACE_NORMALS[f][2]).applyQuaternion(cb.quaternion);
+        var wf = faceOfNormal(_v.x, _v.y, _v.z);
+        var cell = cellOf(wf, x, y, z);
+        faces[wf][cell[0] * 3 + cell[1]] = NET_COLORS[col] || "#222";
+      }
+    }
+    return faces;
+  }
+  function drawNet() {
+    var W = net.width, H = net.height, cell = 50, gap = 4;
+    nctx.clearRect(0, 0, W, H);
+    var faces = readFacelets();
+    // layout coords: face order R=0, L=1, U=2, D=3, F=4, B=5 ; classic net: U, L F R B, D
+    var pos = { 2: [3, 0], 1: [0, 1], 4: [3, 1], 0: [6, 1], 5: [9, 1], 3: [3, 2] };
+    var totalW = 12 * (cell + gap), totalH = 3 * (cell + gap);
+    var ox = (W - (12 * (cell + gap) - gap)) / 2, oy = (H - (3 * (cell + gap) - gap)) / 2;
+    for (var f = 0; f < 6; f++) {
+      var base = pos[f];
+      for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) {
+        var x = ox + (base[0] + c) * (cell + gap), y = oy + (base[1] + r) * (cell + gap);
+        nctx.fillStyle = faces[f][r * 3 + c] || "#222";
+        nctx.beginPath();
+        if (nctx.roundRect) nctx.roundRect(x, y, cell, cell, 8); else nctx.rect(x, y, cell, cell);
+        nctx.fill();
+        // subtle highlight
+        var g = nctx.createLinearGradient(x, y, x + cell, y + cell);
+        g.addColorStop(0, "rgba(255,255,255,.28)"); g.addColorStop(0.5, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.12)");
+        nctx.fillStyle = g;
+        nctx.beginPath();
+        if (nctx.roundRect) nctx.roundRect(x, y, cell, cell, 8); else nctx.rect(x, y, cell, cell);
+        nctx.fill();
+      }
+    }
+  }
+
+  // ===================== 庆祝彩纸 =====================
+  var fx = document.getElementById("fx"), fxc = fx.getContext("2d");
+  function resizeFx() { fx.width = innerWidth; fx.height = innerHeight; }
+  resizeFx();
+  var confetti = [];
+  function confettiBurst() {
+    var cols = ["#e63946", "#ffd400", "#1faa59", "#2563eb", "#ff7a1a", "#c05cff", "#22c1c3"];
+    for (var i = 0; i < 180; i++) {
+      var a = Math.random() * Math.PI * 2, s = 180 + Math.random() * 520;
+      confetti.push({ x: innerWidth / 2, y: innerHeight * 0.42, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 200, w: 6 + Math.random() * 8, h: 4 + Math.random() * 6, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 14, color: cols[(Math.random() * cols.length) | 0], life: 1.6 + Math.random() * 1.2, age: 0 });
+    }
+  }
+  function drawFx(dt) {
+    fxc.clearRect(0, 0, fx.width, fx.height);
+    for (var i = confetti.length - 1; i >= 0; i--) {
+      var p = confetti[i];
+      p.age += dt; if (p.age > p.life) { confetti.splice(i, 1); continue; }
+      p.vy += 420 * dt; p.vx *= Math.pow(0.4, dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      fxc.save(); fxc.translate(p.x, p.y); fxc.rotate(p.rot);
+      fxc.globalAlpha = Math.min(1, (p.life - p.age) * 2);
+      fxc.fillStyle = p.color; fxc.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      fxc.restore();
+    }
+  }
+
+  // ===================== 主循环 =====================
+  var clock = new THREE.Clock();
+  function frame() {
+    requestAnimationFrame(frame);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    var t = clock.elapsedTime;
+    // slow auto rotation of the whole cube
+    cubeGroup.rotation.y = Math.sin(t * 0.35) * 0.5 + 0.25;
+    cubeGroup.rotation.x = -0.22 + Math.sin(t * 0.27) * 0.06;
+    if (anim) {
+      anim.t += dt;
+      var u = Math.min(1, anim.t / anim.dur);
+      var e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      pivot.setRotationFromAxisAngle(new THREE.Vector3(anim.axis === "x" ? 1 : 0, anim.axis === "y" ? 1 : 0, anim.axis === "z" ? 1 : 0), anim.angle * e);
+      if (u >= 1) finishMove();
+    }
+    drawNet();
+    drawFx(dt);
+    renderer.render(scene, camera);
+  }
+  window.addEventListener("resize", function () {
+    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    resizeFx();
+  });
+  renderer.setSize(innerWidth, innerHeight);
+  loading.style.display = "none";
+  requestAnimationFrame(frame);
+  setTimeout(runScramble, 500);
+})();
+</script>
+</body>
+</html>

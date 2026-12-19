@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 道编程题横评 · 模型对比台</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f1218; --card: #171c26; --line: #2a3242; --text: #e8ecf4; --muted: #98a4bb; --accent: #7c5cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.65 system-ui, "Microsoft YaHei", sans-serif; }
+  header, nav, main { max-width: 1760px; margin: 0 auto; padding: 0 20px; }
+  header { padding-top: 22px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 20px; }
+  nav button { font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { padding-bottom: 28px; }
+  .brief { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; }
+  .brief h2 { margin: 0 0 4px; font-size: 19px; }
+  .meta { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  blockquote { margin: 0 0 14px; padding: 10px 14px; border-left: 3px solid var(--accent); background: rgba(124, 92, 255, 0.08); border-radius: 0 8px 8px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-top: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; border-top: 0; white-space: nowrap; }
+  td.num { font: 700 14px ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
+  .pane { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .pane header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .pane h3 { margin: 0; font-size: 16px; }
+  .pane small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .pane button { font: inherit; font-size: 13px; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
+  .pane button:hover { border-color: var(--accent); }
+  iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
+  .empty { aspect-ratio: 16 / 9; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); border: 1px dashed var(--line); margin: 14px; border-radius: 10px; font-size: 14px; }
+  .empty code { color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>13 道编程题 · 模型对比台</h1>
+  <p>同一道题，每个模型只生成一次、不改一行，单个 HTML 原样并排运行。表里是视频给出的行数、token 和点评，下方是接入模型的实时画面。</p>
+</header>
+<nav id="tabs" aria-label="题目"></nav>
+<main>
+  <section class="brief">
+    <h2 id="t-title"></h2>
+    <p class="meta" id="t-meta"></p>
+    <blockquote id="t-prompt"></blockquote>
+    <table>
+      <thead><tr><th>模型</th><th>代码行数</th><th>输出 token</th><th>点评</th><th>视频里的画面</th></tr></thead>
+      <tbody id="v-body"></tbody>
+    </table>
+  </section>
+  <section class="panes" id="panes"></section>
+</main>
+
+<script>
+// 接入的模型。新增模型：把文件放进同名子目录（如 deepseek-flash/01-catgirl-svg.html），把 available 改成 true。
+var MODELS = [
+  { id: 'glm-5.4', name: 'GLM-5.4', available: true, note: '2026-12-13 一次性生成，未改动' },
+  { id: 'deepseek-flash', name: 'deepseek-flash', available: true, note: '2026-12-15 生成，经无头浏览器自检并修正；2026-12-16 重做第 1 题' },
+];
+
+// 题目与视频数据。第 1–7 题是提示词原文，第 8–13 题视频只给了要点。
+var TASKS = [
+  { n: 1, slug: 'catgirl-svg', title: '骑自行车的猫娘', cat: 'SVG 画图', src: '原文',
+    prompt: '用 SVG（可以配合 CSS 动画）画一幅动画插画：一个动漫风格的猫娘正在骑自行车。她有蓝紫粉渐变的长卷发、头上一对猫耳、身后一条蓬松的猫尾巴，左眼红色、右眼金色。要有完整的背景。让画面动起来：车轮转动、脚踩踏板、头发和尾巴随风飘动、背景向后移动。',
+    video: [
+      ['GPT-5.3-Codex', '422', '13,491', '❌ ✅', '自行车散架：一只车轮飞到左上角；蓝紫粉头发、猫耳、异色瞳都画了'],
+      ['GPT-6.3-Astra', '1,023', '29,166', '✅ ✅', '海边公路的完整插画，车轮转、脚踩踏板、头发尾巴飘；还加了花篮、灯塔和海鸥']] },
+  { n: 2, slug: 'black-hole', title: '黑洞', cat: 'WebGL 着色器', src: '原文',
+    prompt: '不使用任何库，用原生 WebGL 写一个全屏片元着色器，实时渲染一个黑洞：发光的吸积盘、引力透镜把背景星空和吸积盘弯折（能看到盘的背面被弯到黑洞上方和下方）、靠近观察者一侧的吸积盘因多普勒效应更亮。镜头缓慢环绕黑洞。',
+    video: [
+      ['GPT-5.3-Codex', '327', '10,768', '❌ ❌', '黑洞占满整个画面，只剩一圈偏暗的棕色光环；看不到星空和透镜弯折'],
+      ['GPT-6.3-Astra', '1,342', '19,846', '✅ ✅', '金色吸积盘环绕黑色视界，盘的背面被弯到上下，左侧更亮，星点被拖弯']] },
+  { n: 3, slug: 'cyberpunk-city', title: '雨夜赛博朋克城市', cat: 'Three.js 3D', src: '原文',
+    prompt: '用 Three.js 做一个 3D 场景：雨夜的赛博朋克城市。高楼上有各色霓虹招牌和亮着灯的窗户，地面湿漉漉地倒映着霓虹，雨丝不断落下，飞行汽车在楼宇之间穿梭。镜头自动在城市中缓慢穿行。',
+    video: [
+      ['GPT-5.3-Codex', '676', '21,031', '❌ ❌', '镜头卡在楼缝里，满屏是彩色窗格；看不到招牌、地面倒影和飞行汽车'],
+      ['GPT-6.3-Astra', '1,421', '27,044', '✅ ✅', '街道透视，两侧中英文霓虹招牌，湿路面倒映霓虹，雨丝落下，飞行汽车驶过']] },
+  { n: 4, slug: 'aquarium', title: '水族箱生态', cat: '群体模拟', src: '原文',
+    prompt: '做一个水族箱生态模拟：一大群小鱼成群游动（会聚集、转向、互相避让），一条鲨鱼在追捕它们，小鱼被追时四散逃开，被咬到的会消失；水底有随水流摆动的海草和珊瑚，水面透下晃动的光线，有不断上升的气泡。',
+    video: [
+      ['GPT-5.3-Codex', '997', '27,244', '✅ ❌', '鱼群、鲨鱼、海草、气泡都能跑；鱼群零散，画面简单，水里有一道色带'],
+      ['GPT-6.3-Astra', '1,417', '24,233', '✅ ✅', '上百条小鱼结成一大团，鲨鱼冲来时散开；珊瑚礁、光束和鲨鱼的细节精致']] },
+  { n: 5, slug: 'watch-movement', title: '机械表机芯', cat: '齿轮与时间', src: '原文',
+    prompt: '画一块透明表盘的机械表：能看到里面的机芯，多组齿轮必须正确啮合地转动（齿与齿咬合、不能互相穿过，相邻齿轮转向相反、转速和齿数成反比），摆轮来回摆动，发条盒缓慢转动。表盘上的时针、分针、秒针显示电脑的当前时间，秒针随擒纵机构一跳一跳地走。',
+    video: [
+      ['GPT-5.3-Codex', '585', '19,925', '✅ ❌', '指针显示当前时间；齿轮是几个半透明圆盘，互不啮合，最大的跑出表壳'],
+      ['GPT-6.3-Astra', '1,216', '25,083', '✅ ✅', '玫瑰金表壳的镂空机械表，多组金色齿轮相互咬合转动，像一块真表']] },
+  { n: 6, slug: 'space-shooter', title: '太空射击游戏', cat: '完整游戏', src: '原文',
+    prompt: '做一个完整的原创横版太空射击小游戏，带「AI 自动驾驶」演示模式：打开页面就由 AI 自己操控飞船闪避和射击。要有：多种敌人和一波一波的进攻、一个会切换攻击模式的 Boss、各种弹幕、爆炸粒子、可拾取的武器升级道具、得分和生命值界面、视差滚动的星空背景。',
+    video: [
+      ['GPT-5.3-Codex', '1,269', '23,223', '✅ ❌', '自动驾驶能玩，波次、得分、生命值都有；飞船和敌人都是小色块，画面很空'],
+      ['GPT-6.3-Astra', '1,824', '31,998', '✅ ✅', '自动闪避射击，武器升到 Lv.5；紫色星云和行星背景，美术接近成品游戏']] },
+  { n: 7, slug: 'aura-landing', title: '产品发布网页', cat: '网页设计', src: '原文',
+    prompt: '为一款虚构的降噪耳机「Aura」做一个高端的产品发布网页：首屏是大标题和用 CSS/SVG 画出来的耳机（不能用图片），往下依次是功能亮点、规格参数、三档价格方案和页脚。要有精致的入场动画和随滚动出现的动画。页面加载 2 秒后自动从顶部缓慢平滑地滚动到底部，全程约 25 秒，到底后停住。',
+    video: [
+      ['GPT-5.3-Codex', '862', '10,675', '✅ ❌', '首屏、亮点、规格、价格、页脚齐全，自动滚到底；耳机粗糙，中间多一团发光的球'],
+      ['GPT-6.3-Astra', '1,283', '30,021', '✅ ✅', '浅色留白像品牌官网；SVG 耳机接近产品渲染图，三档价格卡各配一种配色']] },
+  { n: 8, slug: 'rubiks-cube', title: '魔方自动还原', cat: '3D + 算法', src: '要点（原文 510 字）',
+    prompt: 'Three.js 三阶魔方：先自己随机打乱 20 步，再由求解算法只看魔方当前状态算出还原步骤（不许把打乱步骤倒着放），逐层平滑转动直到还原；屏幕上显示阶段、当前步和步数，角落放实时同步的平面展开图；还原后庆祝，再换一组打乱循环。',
+    video: [
+      ['GPT-5.3-Codex', '1,377', '50,954', '❌ ❌', '求解器自检失败，面板写着「初始化失败」；魔方一步都没转'],
+      ['GPT-6.3-Astra', '1,971', '26,754', '✅ ✅', '打乱 20 步，层先法 83 步还原，放彩带；阶段名、步数、展开图都同步']] },
+  { n: 9, slug: 'chain-reaction', title: '连锁机关', cat: '物理引擎', src: '要点（原文 511 字）',
+    prompt: '侧视 2D 连锁机关：物理引擎自己写（重力、刚体旋转、碰撞、摩擦、铰链和绳子），至少 8 关，必须有之字形斜坡、12 块以上多米诺、跷跷板、单摆、高处落物砸中下一关，最后按下按钮点亮「完成！」灯牌。放开小球后只许靠物理推动，顶部关卡灯由碰撞检测点亮。',
+    video: [
+      ['GPT-5.3-Codex', '1,040', '40,089', '❌ ❌', '小球卡在第一道斜坡上；多米诺开场就自己倒了，关卡灯乱亮'],
+      ['GPT-6.3-Astra', '1,182', '25,076', '✅ ✅', '10 关依次触发，28.7 秒压下按钮，「完成！」亮起；黄铜蒸汽朋克风']] },
+  { n: 10, slug: 'mini-os', title: '迷你桌面系统', cat: '长程应用', src: '要点（原文 789 字）',
+    prompt: '网页里的迷你操作系统「小满 OS」：开机动画、桌面、任务栏、能拖动/最小化/最大化的窗口；计算器、记事本、画板、文件管理器、图片查看器、终端共用一个虚拟文件系统。由画出来的鼠标自动演示：算 1234 × 5678、写日记保存、画笑脸保存、在文件管理器里打开、在终端执行 ls / cat / date，结果必须和文件系统一致。',
+    video: [
+      ['GPT-5.3-Codex', '1,613', '32,147', '✅ ⚠️', '算出 7,006,652，日记、笑脸、终端输出都对得上；界面单调，窗口叠满屏幕'],
+      ['GPT-6.3-Astra', '1,991', '35,393', '✅ ✅', '同样全部做对，还有保存对话框和插画壁纸；60 秒后重启循环']] },
+  { n: 11, slug: 'intersection', title: '十字路口交通', cat: '规则模拟', src: '要点（原文 534 字）',
+    prompt: '俯视十字路口：双向四车道、完整的红绿灯相位（直行 → 黄灯 → 左转箭头 → 黄灯，切换间有全红）；轿车、公交、货车守灯排队、平滑转弯、礼让行人；救护车可以闯红灯，其他车和行人让行；统计面板显示通过数、排队长度、碰撞次数（应一直是 0）；黄昏慢慢变成夜晚。',
+    video: [
+      ['GPT-5.3-Codex', '1,309', '38,157', '✅ ⚠️', '车辆守灯通过，相位、倒计时、统计面板都有；只有零星几辆车，建筑是素色方块'],
+      ['GPT-6.3-Astra', '1,384', '25,977', '✅ ❌', '画面精细，救护车优先，黄昏入夜；约 20 秒后转弯车卡在路口中间，路口堵死']] },
+  { n: 12, slug: 'lighthouse-film', title: '分镜短片《灯塔与纸船》', cat: '指令遵循', src: '要点（原文 630 字）',
+    prompt: '30 秒动画短片《灯塔与纸船》，严格按 9 个分镜的时间表执行（误差 ≤ 0.3 秒）：片名逐字浮现、月牙开口朝左、纸船漂到正中、斜雨、闪电恰好两次、纸船倾斜约 45°、光束停下照着纸船、天亮日出、两行字幕定时出现；灯塔恰好 3 道红条纹，除片名和字幕外不许有字。',
+    video: [
+      ['GPT-5.3-Codex', '675', '20,827', '✅ ❌', '分镜基本按时间走，闪电两次、字幕按时；月牙画成了空心圆环，画面简陋'],
+      ['GPT-6.3-Astra', '1,297', '20,324', '✅ ✅', '月牙朝左、闪电两次、3 道红条纹都对；分层海浪、体积光束、日出倒影']] },
+  { n: 13, slug: 'ink-scroll', title: '水墨山水长卷', cat: '审美', src: '要点（原文 370 字）',
+    prompt: '程序生成、会动的水墨山水长卷：宣纸纹理、墨色浓淡晕染、皴法笔触、至少三层远近山、云雾、江、扁舟和戴斗笠的渔翁、松树、飞鸟；画卷向右无缝平移；右上角竖排一首原创五言绝句，带落款和朱红印章。',
+    video: [
+      ['GPT-5.3-Codex', '625', '23,637', '✅ ❌', '有原创五绝、落款和朱印；山只是几条灰色色带，看不出水墨晕染'],
+      ['GPT-6.3-Astra', '1,773', '27,566', '✅ ✅', '层层山峰有皴擦和晕染，云雾、渔翁、松树像真水墨；右上角竖排原创五绝']] },
+];
+
+var tabs = document.getElementById('tabs'), panes = document.getElementById('panes'), frames = {}, current = 0;
+TASKS.forEach(function (t) {
+  var b = document.createElement('button');
+  b.textContent = ('0' + t.n).slice(-2) + ' ' + t.title.replace('分镜短片', '').replace(/[《》]/g, '');
+  b.addEventListener('click', function () { location.hash = 't=' + t.n; });
+  tabs.appendChild(b);
+});
+MODELS.forEach(function (m) {
+  var pane = document.createElement('div');
+  pane.className = 'pane';
+  var head = document.createElement('header');
+  var h = document.createElement('h3');
+  h.textContent = m.name;
+  var small = document.createElement('small');
+  small.textContent = m.note;
+  h.appendChild(small);
+  var btn = document.createElement('button');
+  btn.textContent = '重新运行';
+  btn.addEventListener('click', function () { show(current, true); });
+  head.appendChild(h); head.appendChild(btn);
+  pane.appendChild(head);
+  panes.appendChild(pane);
+  frames[m.id] = { pane: pane, box: null };
+});
+function el(tag, text) { var e = document.createElement(tag); if (text) e.textContent = text; return e; }
+function file(modelId, t) { return modelId + '/' + ('0' + t.n).slice(-2) + '-' + t.slug + '.html'; }
+function show(n, force) {
+  var t = TASKS[n - 1];
+  if (!t) return;
+  current = n;
+  tabs.querySelectorAll('button').forEach(function (b, i) { b.className = i === n - 1 ? 'on' : ''; });
+  document.getElementById('t-title').textContent = ('0' + t.n).slice(-2) + ' · ' + t.title;
+  document.getElementById('t-meta').innerHTML = '类别 <b>' + t.cat + '</b> · 题目来源：提示词<b>' + t.src.split('（')[0] + '</b>' + (t.src.indexOf('（') > 0 ? '（' + t.src.split('（')[1] : '');
+  document.getElementById('t-prompt').textContent = t.prompt;
+  var body = document.getElementById('v-body');
+  body.innerHTML = '';
+  t.video.forEach(function (r) {
+    var tr = document.createElement('tr');
+    [el('td', r[0]), el('td', r[1]), el('td', r[2]), el('td', r[3]), el('td', r[4])].forEach(function (c, i) { if (i === 1 || i === 2) c.className = 'num'; tr.appendChild(c); });
+    body.appendChild(tr);
+  });
+  MODELS.forEach(function (m) {                                  // 只加载当前题目的页面，切题时卸载
+    var f = frames[m.id];
+    if (f.box) { f.box.remove(); f.box = null; }
+    if (!m.available) {
+      f.box = el('div', '');
+      f.box.className = 'empty';
+      f.box.innerHTML = '<div>' + m.name + ' 的这一题还没有接入。<br>把文件放到 <code>' + file(m.id, t) + '</code>，再把页面脚本里 MODELS 的 available 改成 true。</div>';
+      f.pane.appendChild(f.box);
+      return;
+    }
+    f.box = document.createElement('iframe');
+    f.box.title = m.name + ' · ' + t.title;
+    f.box.src = file(m.id, t) + (force ? '?r=' + Date.now() : '');
+    f.pane.appendChild(f.box);
+  });
+}
+window.addEventListener('hashchange', function () {
+  var n = parseInt((location.hash.match(/t=(\d+)/) || [])[1], 10);
+  if (n) show(n);
+});
+document.addEventListener('keydown', function (e) {
+  if (e.target !== document.body) return;
+  if (e.key === 'ArrowRight') location.hash = 't=' + Math.min(TASKS.length, current + 1);
+  if (e.key === 'ArrowLeft') location.hash = 't=' + Math.max(1, current - 1);
+});
+show(parseInt((location.hash.match(/t=(\d+)/) || [])[1], 10) || 1);
+</script>
+</body>
+</html>
