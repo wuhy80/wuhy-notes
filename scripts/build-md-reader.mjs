@@ -121,7 +121,7 @@ export async function buildReader({ content, out }) {
   copyTree(path.join(VAULT, 'scripts/site-assets/source-sans-pro'), 'static/font/source-sans-pro');
   for (const name of ['nyquist-demo.html', 'pv-digital-twin.html']) write('static/' + name, fs.readFileSync(path.join(VAULT, 'scripts/site-assets', name)));
   copyTree(path.join(VAULT, 'scripts/site-assets/pv-factory-3d'), 'static/pv-factory-3d');
-  // AI 开发 Demo：只发布两个单文件 Demo 到 /static/demos/（文件名转 ASCII，避免 URL 编码问题）
+  // AI 开发 Demo：发布单文件 Demo 到 /static/demos/（文件名转 ASCII，避免 URL 编码问题）
   const demoAssets = path.join(VAULT, 'AI开发Demo/assets');
   if (fs.existsSync(demoAssets)) {
     const demoMap = {
@@ -130,6 +130,7 @@ export async function buildReader({ content, out }) {
       'forma-3d.html': 'forma-3d.html',
       'forma-3d-twin.html': 'forma-3d-twin.html',
       'space-elevator.html': 'space-elevator.html',
+      'black-hole.html': 'black-hole.html',
     };
     for (const [srcName, dstName] of Object.entries(demoMap)) {
       const full = path.join(demoAssets, srcName);
