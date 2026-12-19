@@ -131,6 +131,7 @@ export async function buildReader({ content, out }) {
       'forma-3d-twin.html': 'forma-3d-twin.html',
       'space-elevator.html': 'space-elevator.html',
       'black-hole.html': 'black-hole.html',
+      'iphone-thermal-film.html': 'iphone-thermal-film.html',
     };
     for (const [srcName, dstName] of Object.entries(demoMap)) {
       const full = path.join(demoAssets, srcName);
