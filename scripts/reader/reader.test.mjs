@@ -96,7 +96,8 @@ test('Pages Worker 为《半坡》音频/视频返回 206 字节区间', async (
   const bytes = new TextEncoder().encode('0123456789abcdefghijklmnopqrstuvwxyz');
   const env = { ASSETS: { async fetch(request) {
     const pathname = decodeURIComponent(new URL(request.url).pathname);
-    if (pathname === '/static/demos/banpo/media/banpo-01-full.mp3') return new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(bytes.byteLength) } });
+    // 与 Worker 运行时一致：ASSETS 响应不暴露 Content-Length，必须读字节算总长度。
+    if (pathname === '/static/demos/banpo/media/banpo-01-full.mp3') return new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg' } });
     if (pathname === '/static/demos/banpo/media/banpo-cover.jpg') return new Response('img', { headers: { 'Content-Type': 'image/jpeg' } });
     return new Response('missing', { status: 404 });
   } } };

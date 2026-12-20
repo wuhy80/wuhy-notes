@@ -26,36 +26,6 @@ function parseRange(header, total) {
   return { start, end };
 }
 
-function rangeBody(body, start, end) {
-  const reader = body.getReader();
-  let position = 0;
-  let remaining = end - start + 1;
-  return new ReadableStream({
-    async pull(controller) {
-      try {
-        while (remaining > 0) {
-          const { done, value } = await reader.read();
-          if (done) { controller.close(); return; }
-          const chunkStart = position;
-          const chunkEnd = chunkStart + value.byteLength;
-          position = chunkEnd;
-          const from = Math.max(start, chunkStart);
-          const to = Math.min(end + 1, chunkEnd);
-          if (to <= from) continue;
-          controller.enqueue(value.subarray(from - chunkStart, to - chunkStart));
-          remaining -= to - from;
-          if (remaining <= 0) { controller.close(); reader.cancel().catch(() => {}); }
-          return;
-        }
-        controller.close();
-      } catch (error) {
-        controller.error(error);
-      }
-    },
-    cancel(reason) { return reader.cancel(reason); },
-  });
-}
-
 // Cloudflare Pages 的静态层不处理 Range：音频/视频先经 Worker 补 206，Safari 才能播放和拖动。
 async function serveStatic(request, env) {
   const pathname = new URL(request.url).pathname;
@@ -68,17 +38,19 @@ async function serveStatic(request, env) {
     headers.set('Accept-Ranges', 'bytes');
     return new Response(request.method === 'HEAD' ? null : asset.body, { status: asset.status, statusText: asset.statusText, headers });
   }
-  const total = Number(asset.headers.get('content-length') || 0);
-  if (!total) return asset;
+  // Workers 的 ASSETS 响应不暴露 Content-Length，只能读取字节后才知总长度。
+  const bytes = new Uint8Array(await asset.arrayBuffer());
+  const total = bytes.byteLength;
   const parsed = parseRange(range, total);
-  if (!parsed) return asset;
-  if (parsed.unsatisfiable) return new Response(null, { status: 416, headers: { 'Accept-Ranges': 'bytes', 'Content-Range': 'bytes */' + total } });
   const headers = new Headers(asset.headers);
   headers.set('Accept-Ranges', 'bytes');
+  headers.set('Content-Length', String(total));
+  if (!parsed) return new Response(request.method === 'HEAD' ? null : bytes, { status: 200, headers });
+  if (parsed.unsatisfiable) return new Response(null, { status: 416, headers: { 'Accept-Ranges': 'bytes', 'Content-Range': 'bytes */' + total } });
   headers.set('Content-Range', `bytes ${parsed.start}-${parsed.end}/${total}`);
   headers.set('Content-Length', String(parsed.end - parsed.start + 1));
   if (request.method === 'HEAD') return new Response(null, { status: 206, statusText: 'Partial Content', headers });
-  return new Response(rangeBody(asset.body, parsed.start, parsed.end), { status: 206, statusText: 'Partial Content', headers });
+  return new Response(bytes.subarray(parsed.start, parsed.end + 1), { status: 206, statusText: 'Partial Content', headers });
 }
 
 let manifestPromise;
