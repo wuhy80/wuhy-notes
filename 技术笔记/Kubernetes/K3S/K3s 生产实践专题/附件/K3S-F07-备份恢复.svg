@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 610" role="img" aria-label="K3s 备份恢复：etcd 默认每 12 小时快照并保留 5 份，恢复时 killall、cluster-reset，再重建其他 server 的 db 并重新加入">
+<rect x="0.5" y="0.5" width="959" height="609" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">07 · BACKUP &amp; RESTORE</text>
+<text x="44" y="78" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#1E2B38" text-anchor="start">备份与恢复：快照和 token 是成对的</text>
+<text x="44" y="106" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#5B6B79" text-anchor="start">默认自动快照只管 embedded etcd；不管 SQLite、外部 DB，也不帮你把快照送出本机。</text>
+<rect x="36" y="122" width="432" height="360" rx="18" fill="#FFFFFF" stroke="#E1E4E8" stroke-width="1.3"/>
+<text x="54" y="152" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="700" fill="#1E2B38" text-anchor="start">① 备份：先看用什么 datastore</text>
+<text x="54" y="180" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#1F766D" text-anchor="start">embedded etcd · 自动（默认）</text>
+<rect x="54" y="192" width="140" height="30" rx="15" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1"/>
+<text x="124" y="213" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" text-anchor="middle" fill="#1F766D">00:00</text>
+<rect x="202" y="192" width="140" height="30" rx="15" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1"/>
+<text x="272" y="213" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" text-anchor="middle" fill="#1F766D">12:00</text>
+<text x="438" y="213" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" text-anchor="end" fill="#1F766D">5 份 / server</text>
+<text x="54" y="245" font-size="12" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">手动：k3s etcd-snapshot save --name pre-change</text>
+<text x="54" y="268" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#5B6B79" text-anchor="start">默认目录：${data-dir}/server/db/snapshots； 可加 --etcd-s3-* 外送。</text>
+<line x1="54" y1="283" x2="450" y2="283" stroke="#DDE3E7" stroke-width="1"/>
+<text x="54" y="308" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#2F5D7C" text-anchor="start">SQLite（单 server）</text>
+<text x="54" y="328" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#314555" text-anchor="start">复制 /var/lib/rancher/k3s/server/db/。</text>
+<text x="54" y="354" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#2F5D7C" text-anchor="start">外部 MySQL / PostgreSQL / etcd</text>
+<text x="54" y="374" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#314555" text-anchor="start">用数据库自己的备份 / 快照，按 DB 的恢复流程来。</text>
+<rect x="54" y="396" width="396" height="66" rx="10" fill="#FAE4E0" stroke="#D9B5AC" stroke-width="1"/>
+<text x="66" y="421" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#8E3C33" text-anchor="start">无论哪种：server token 必须一起备份。</text>
+<text x="66" y="444" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.8" font-weight="400" fill="#8E3C33" text-anchor="start">快照里有 CA 私钥；token 是加密 bootstrap 数据的口令。</text>
+<rect x="480" y="122" width="444" height="360" rx="18" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1.3"/>
+<text x="498" y="152" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.7" font-weight="700" fill="#1E2B38" text-anchor="start">② 恢复：一台 server 回到过去，其余重新加入</text>
+<circle cx="514" cy="186" r="11" fill="#2F5D7C"/><text x="514" y="190" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+<text x="532" y="191" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="600" fill="#1E2B38" text-anchor="start">所有 server 和 agent 停掉 K3s 进程</text>
+<text x="532" y="210" font-size="10.9" font-weight="400" fill="#2F4F66" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">sudo k3s-killall.sh</text>
+<circle cx="514" cy="238" r="11" fill="#2F5D7C"/><text x="514" y="242" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
+<text x="532" y="243" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="600" fill="#1E2B38" text-anchor="start">选定的 server 用原 token 做 cluster-reset</text>
+<text x="532" y="262" font-size="10.9" font-weight="400" fill="#2F4F66" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">sudo k3s server --cluster-reset \</text>
+<text x="532" y="278" font-size="10.9" font-weight="400" fill="#2F4F66" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">  --cluster-reset-restore-path=PATH</text>
+<circle cx="514" cy="306" r="11" fill="#2F5D7C"/><text x="514" y="310" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">3</text>
+<text x="532" y="311" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="600" fill="#1E2B38" text-anchor="start">这个 server 正常启动</text>
+<text x="532" y="330" font-size="10.9" font-weight="400" fill="#2F4F66" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">sudo systemctl start k3s</text>
+<circle cx="514" cy="358" r="11" fill="#2F5D7C"/><text x="514" y="362" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">4</text>
+<text x="532" y="363" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="600" fill="#1E2B38" text-anchor="start">其他 server：备份后删掉旧 db 再启动</text>
+<text x="532" y="382" font-size="10.9" font-weight="400" fill="#2F4F66" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">sudo rm -rf /var/lib/rancher/k3s/server/db/</text>
+<text x="532" y="398" font-size="10.9" font-weight="400" fill="#2F4F66" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">sudo systemctl start k3s</text>
+<circle cx="514" cy="426" r="11" fill="#2F5D7C"/><text x="514" y="430" font-family="JetBrains Mono, Consolas, monospace" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">5</text>
+<text x="532" y="431" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="600" fill="#1E2B38" text-anchor="start">agent 重新启动</text>
+<text x="532" y="450" font-size="10.9" font-weight="400" fill="#2F4F66" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">sudo systemctl start k3s-agent</text>
+<text x="498" y="470" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.2" font-weight="700" fill="#8E3C33" text-anchor="start">⚠ 停掉 Rancher / CI / 外部 kubectl 的 watch；恢复是高破坏性操作。</text>
+<rect x="36" y="494" width="888" height="85" rx="14" fill="#FCF2E4" stroke="#E4D3BA" stroke-width="1.2"/>
+<text x="54" y="523" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="700" fill="#8C5A1F" text-anchor="start">必须成对：快照  +  /var/lib/rancher/k3s/server/token</text>
+<text x="54" y="550" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.6" font-weight="400" fill="#67543D" text-anchor="start">恢复到新主机要带 --token=原token；原快照的 token 不匹配就解不开。恢复后旧 Node 对象可能仍需手动清理。</text>
+<text x="44" y="597" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#5B6B79" text-anchor="start">升级前也一样：先 k3s etcd-snapshot save --name pre-upgrade；server 一台一台升，再升 agent。</text>
+</svg>

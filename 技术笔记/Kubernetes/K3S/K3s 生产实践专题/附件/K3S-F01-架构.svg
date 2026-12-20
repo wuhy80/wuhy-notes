@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 610" role="img" aria-label="K3s 架构：server 同时运行控制面和 agent，agent 只运行 kubelet、containerd 和 CNI">
+<defs><marker id="f01-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#71869A"/></marker></defs>
+<rect x="0.5" y="0.5" width="959" height="609" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">01 · ARCHITECTURE</text>
+<text x="44" y="78" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#1E2B38" text-anchor="start">Server 和 Agent，差的不只是名字</text>
+<text x="44" y="106" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#5B6B79" text-anchor="start">两种角色都运行 kubelet、containerd、CNI；Server 还多了控制面和数据存储。</text>
+<rect x="40" y="126" width="540" height="404" rx="18" fill="#FFFFFF" stroke="#C8D8E4" stroke-width="1.5"/>
+<text x="62" y="160" font-size="13" font-weight="700" fill="#2F5D7C" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace" letter-spacing="1.5">SERVER</text>
+<text x="62" y="189" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700" fill="#1E2B38" text-anchor="start">控制面 + 默认的 Agent</text>
+<rect x="62" y="201" width="496" height="159" rx="14" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1.2"/>
+<text x="80" y="226" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#2F5D7C">控制面组件（只有 server）</text>
+<rect x="80" y="238" width="150" height="48" rx="10" fill="#FFFFFF" stroke="#BFD4E4" stroke-width="1"/>
+<text x="155" y="267" font-family="JetBrains Mono, Consolas, monospace" font-size="13" fill="#1E2B38" text-anchor="middle">kube-apiserver</text>
+<rect x="242" y="238" width="146" height="48" rx="10" fill="#FFFFFF" stroke="#BFD4E4" stroke-width="1"/>
+<text x="315" y="267" font-family="JetBrains Mono, Consolas, monospace" font-size="13" fill="#1E2B38" text-anchor="middle">scheduler</text>
+<rect x="400" y="238" width="158" height="48" rx="10" fill="#FFFFFF" stroke="#BFD4E4" stroke-width="1"/>
+<text x="479" y="267" font-family="JetBrains Mono, Consolas, monospace" font-size="13" fill="#1E2B38" text-anchor="middle">controller-manager</text>
+<rect x="80" y="296" width="478" height="48" rx="10" fill="#F7FAFC" stroke="#CFDDE8" stroke-width="1"/>
+<text x="92" y="316" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#536B7E" text-anchor="start">数据存储（三选一）</text>
+<text x="92" y="334" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#33495B" text-anchor="start">SQLite（单 server） · embedded etcd（3/5/7） · MySQL / PostgreSQL / etcd</text>
+<rect x="62" y="372" width="496" height="137" rx="14" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1.2"/>
+<text x="80" y="397" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#1F766D">内嵌 Agent（server 默认也运行）</text>
+<rect x="80" y="408" width="148" height="45" rx="10" fill="#FFFFFF" stroke="#C4DDD4" stroke-width="1"/>
+<text x="154" y="436" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" text-anchor="middle" fill="#1E2B38">kubelet</text>
+<rect x="240" y="408" width="148" height="45" rx="10" fill="#FFFFFF" stroke="#C4DDD4" stroke-width="1"/>
+<text x="314" y="436" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" text-anchor="middle" fill="#1E2B38">containerd</text>
+<rect x="400" y="408" width="148" height="45" rx="10" fill="#FFFFFF" stroke="#C4DDD4" stroke-width="1"/>
+<text x="474" y="436" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" text-anchor="middle" fill="#1E2B38">CNI / Flannel</text>
+<text x="80" y="479" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#3D635C" text-anchor="start">默认允许调度业务 Pod；要做专用控制面，请加 node taint。</text>
+<rect x="600" y="126" width="320" height="404" rx="18" fill="#FFFFFF" stroke="#C4DDD4" stroke-width="1.5"/>
+<text x="622" y="160" font-size="13" font-weight="700" fill="#1F766D" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace" letter-spacing="1.5">AGENT</text>
+<text x="622" y="189" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700" fill="#1E2B38" text-anchor="start">纯工作节点</text>
+<text x="622" y="214" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#5B6B79" text-anchor="start">没有控制面，也没有数据存储。</text>
+<rect x="622" y="236" width="276" height="55" rx="12" fill="#F2F8F5" stroke="#C4DDD4" stroke-width="1"/>
+<text x="640" y="271" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="700" fill="#1E2B38">kubelet</text>
+<rect x="622" y="309" width="276" height="55" rx="12" fill="#F2F8F5" stroke="#C4DDD4" stroke-width="1"/>
+<text x="640" y="344" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="700" fill="#1E2B38">containerd</text>
+<rect x="622" y="382" width="276" height="55" rx="12" fill="#F2F8F5" stroke="#C4DDD4" stroke-width="1"/>
+<text x="640" y="417" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="700" fill="#1E2B38">CNI / Flannel</text>
+<text x="622" y="485" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#1F766D" text-anchor="start">向 server 的 6443 注册</text>
+<text x="622" y="505" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#5B6B79" text-anchor="start">节点身份见 /etc/rancher/node/password</text>
+<path d="M600 160 C585 160 590 160 582 160" stroke="#71869A" stroke-width="1.8" fill="none" marker-end="url(#f01-arrow)"/>
+<text x="591" y="146" font-size="10.5" font-weight="400" fill="#71869A" text-anchor="end" font-family="JetBrains Mono, Consolas, monospace">6443</text>
+<rect x="40" y="546" width="880" height="43" rx="12" fill="#F5EFE4" stroke="#E1D8C6" stroke-width="1"/>
+<text x="60" y="573" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="600" fill="#5E4A2D" text-anchor="start">一句话：Server = 控制面 + 默认的 Agent；Agent = 纯工作节点。要 HA，就要 3 台或更多 server。</text>
+</svg>

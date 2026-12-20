@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 530" role="img" aria-label="K3s 扩容拓扑：一台 server 加 SQLite 没有高可用；生产 HA 用三台 server 的 embedded etcd；继续扩到五台 server，保持奇数">
+<defs><marker id="f05-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#71869A"/></marker></defs>
+<rect x="0.5" y="0.5" width="959" height="529" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">05 · SCALE OUT</text>
+<text x="44" y="78" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#1E2B38" text-anchor="start">扩容拓扑：从 1 台到 3 台，再到 5 台</text>
+<text x="44" y="106" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#5B6B79" text-anchor="start">server 永远用奇数台；1 台不是 HA，2 台更不是。</text>
+<rect x="36" y="126" width="258" height="312" rx="18" fill="#FFFFFF" stroke="#D9C4C0" stroke-width="1.3"/>
+<text x="54" y="159" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#1E2B38" text-anchor="start">1 台 · SQLite</text>
+<rect x="100" y="200" width="130" height="70" rx="12" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1.2"/>
+<text x="165" y="241" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" text-anchor="middle" fill="#1E2B38" font-weight="700">server</text>
+<rect x="110" y="292" width="110" height="32" rx="16" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1"/>
+<text x="165" y="313" font-family="JetBrains Mono, Consolas, monospace" font-size="13" text-anchor="middle" fill="#1F766D">SQLite</text>
+<rect x="70" y="348" width="190" height="36" rx="18" fill="#FAE4E0" stroke="#D9B5AC" stroke-width="1"/>
+<text x="165" y="371" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" text-anchor="middle" fill="#8E3C33">控制面单点 · 无 HA</text>
+<text x="165" y="405" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#5B6B79" text-anchor="middle">适合：开发 / 单点可接受</text>
+<rect x="328" y="126" width="300" height="312" rx="18" fill="#EAF4F0" stroke="#B9D5CB" stroke-width="1.3"/>
+<text x="346" y="159" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#1E2B38" text-anchor="start">3 台 · embedded etcd</text>
+<rect x="342" y="217" width="80" height="56" rx="12" fill="#FFFFFF" stroke="#A9CBBE" stroke-width="1.2"/>
+<text x="382" y="251" font-family="JetBrains Mono, Consolas, monospace" font-size="12" text-anchor="middle" fill="#1E2B38">server 1</text>
+<rect x="436" y="217" width="80" height="56" rx="12" fill="#FFFFFF" stroke="#A9CBBE" stroke-width="1.2"/>
+<text x="476" y="251" font-family="JetBrains Mono, Consolas, monospace" font-size="12" text-anchor="middle" fill="#1E2B38">server 2</text>
+<rect x="530" y="217" width="80" height="56" rx="12" fill="#FFFFFF" stroke="#A9CBBE" stroke-width="1.2"/>
+<text x="570" y="251" font-family="JetBrains Mono, Consolas, monospace" font-size="12" text-anchor="middle" fill="#1E2B38">server 3</text>
+<line x1="422" y1="245" x2="436" y2="245" stroke="#5F8F80" stroke-width="1.5" stroke-dasharray="3 3"/>
+<line x1="516" y1="245" x2="530" y2="245" stroke="#5F8F80" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="478" y="297" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#3E6C61" text-anchor="middle">server 间：2379–2380/tcp</text>
+<rect x="380" y="318" width="196" height="36" rx="18" fill="#D4EDE4" stroke="#A9CBBE" stroke-width="1"/>
+<text x="478" y="341" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" text-anchor="middle" fill="#165E56">quorum 2 · 可坏 1 台</text>
+<text x="478" y="405" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#1F766D" text-anchor="middle">生产 HA 的起点</text>
+<rect x="654" y="126" width="270" height="312" rx="18" fill="#F3EEF8" stroke="#D9CCE4" stroke-width="1.3"/>
+<text x="672" y="159" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="18" font-weight="700" fill="#1E2B38" text-anchor="start">5 台 · embedded etcd</text>
+<circle cx="684" cy="242" r="17" fill="#FFFFFF" stroke="#BBA9D0" stroke-width="1.4"/><text x="684" y="247" font-family="JetBrains Mono, Consolas, monospace" font-size="11" text-anchor="middle" fill="#67517E">S1</text>
+<circle cx="730" cy="242" r="17" fill="#FFFFFF" stroke="#BBA9D0" stroke-width="1.4"/><text x="730" y="247" font-family="JetBrains Mono, Consolas, monospace" font-size="11" text-anchor="middle" fill="#67517E">S2</text>
+<circle cx="776" cy="242" r="17" fill="#FFFFFF" stroke="#BBA9D0" stroke-width="1.4"/><text x="776" y="247" font-family="JetBrains Mono, Consolas, monospace" font-size="11" text-anchor="middle" fill="#67517E">S3</text>
+<circle cx="822" cy="242" r="17" fill="#FFFFFF" stroke="#BBA9D0" stroke-width="1.4"/><text x="822" y="247" font-family="JetBrains Mono, Consolas, monospace" font-size="11" text-anchor="middle" fill="#67517E">S4</text>
+<circle cx="868" cy="242" r="17" fill="#FFFFFF" stroke="#BBA9D0" stroke-width="1.4"/><text x="868" y="247" font-family="JetBrains Mono, Consolas, monospace" font-size="11" text-anchor="middle" fill="#67517E">S5</text>
+<text x="789" y="297" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="700" fill="#67517E" text-anchor="middle">quorum 3 · 可坏 2 台</text>
+<rect x="710" y="318" width="158" height="36" rx="18" fill="#E7DDEE" stroke="#C7B4D9" stroke-width="1"/>
+<text x="789" y="341" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" text-anchor="middle" fill="#5A446E">一次加 2 台</text>
+<text x="789" y="405" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="700" fill="#67517E" text-anchor="middle">继续扩：3 → 5 → 7</text>
+<path d="M296 280 H326" stroke="#71869A" stroke-width="1.8" marker-end="url(#f05-arrow)"/>
+<text x="312" y="256" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.5" font-weight="400" fill="#71869A" text-anchor="middle">先转</text>
+<text x="312" y="267" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.5" font-weight="400" fill="#71869A" text-anchor="middle">etcd</text>
+<path d="M630 280 H652" stroke="#71869A" stroke-width="1.8" marker-end="url(#f05-arrow)"/>
+<text x="641" y="267" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10" font-weight="400" fill="#71869A" text-anchor="middle">加 2 台</text>
+<rect x="36" y="448" width="888" height="66" rx="12" fill="#F5EFE4" stroke="#E1D8C6" stroke-width="1"/>
+<text x="54" y="472" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="700" fill="#5E4A2D" text-anchor="start">quorum = floor(n/2) + 1     ·     server 用奇数：3 → 5 → 7     ·     2 台 server 不叫 HA</text>
+<text x="54" y="495" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#7A6A54" text-anchor="start">agent 可以按批加，不受 etcd quorum 限制；单 server 的 SQLite 集群要先 --cluster-init 重启，才能转 embedded etcd。</text>
+</svg>

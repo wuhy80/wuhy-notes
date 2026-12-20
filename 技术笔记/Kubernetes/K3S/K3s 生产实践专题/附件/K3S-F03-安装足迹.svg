@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 680" role="img" aria-label="K3s 安装足迹：安装脚本写入的系统文件，首次启动生成的状态，运行期会修改的系统状态">
+<rect x="0.5" y="0.5" width="959" height="679" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">03 · INSTALL FOOTPRINT</text>
+<text x="44" y="78" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#1E2B38" text-anchor="start">安装足迹：脚本写的、启动生成的、会变的</text>
+<text x="44" y="106" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#5B6B79" text-anchor="start">先记住三个根：/usr/local/bin · /etc/rancher/k3s · /var/lib/rancher/k3s。</text>
+<rect x="36" y="124" width="630" height="490" rx="18" fill="#FFFFFF" stroke="#E1E4E8" stroke-width="1.3"/>
+<rect x="680" y="124" width="244" height="490" rx="18" fill="#FCF4E8" stroke="#E5D7C2" stroke-width="1.3"/>
+<rect x="50" y="138" width="602" height="126" rx="13" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1"/>
+<circle cx="72" cy="160" r="13" fill="#C8D8E4"/><text x="72" y="165" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+<text x="94" y="165" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14.5" font-weight="700" fill="#1E2B38" text-anchor="start">安装脚本写入（curl ... | sh）</text>
+<text x="66" y="187" font-size="12.3" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">/usr/local/bin/k3s</text>
+<text x="66" y="207" font-size="12.3" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">/usr/local/bin/kubectl、crictl、ctr  -&gt;  k3s（软链）</text>
+<text x="66" y="227" font-size="12.3" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">/etc/systemd/system/k3s.service  +  k3s.service.env（0600）</text>
+<text x="66" y="247" font-size="12.3" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">/usr/local/bin/k3s-uninstall.sh、k3s-agent-uninstall.sh、k3s-killall.sh</text>
+<rect x="50" y="274" width="602" height="202" rx="13" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1"/>
+<circle cx="72" cy="296" r="13" fill="#C4DDD4"/><text x="72" y="301" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
+<text x="94" y="301" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14.5" font-weight="700" fill="#1E2B38" text-anchor="start">首次启动后生成（默认都在 /var/lib/rancher/k3s 下）</text>
+<text x="66" y="322" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#22403B" text-anchor="start">/etc/rancher/k3s/k3s.yaml  -&gt;  管理员 kubeconfig（0600）</text>
+<text x="66" y="344" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#22403B" text-anchor="start">server/token  -&gt;  server token；node-token 是软链</text>
+<text x="66" y="366" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#22403B" text-anchor="start">server/tls/  -&gt;  CA + 叶子证书 + 私钥</text>
+<text x="66" y="388" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#22403B" text-anchor="start">server/db/  -&gt;  SQLite 或 embedded etcd； snapshots/ 是快照</text>
+<text x="66" y="410" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#22403B" text-anchor="start">server/manifests/  -&gt;  CoreDNS、Traefik 等内置 addons</text>
+<text x="66" y="432" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#22403B" text-anchor="start">agent/etc/containerd/config.toml  ·  agent/etc/cni/net.d/10-flannel.conflist</text>
+<text x="66" y="454" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#22403B" text-anchor="start">/etc/rancher/node/password  ·  agent/kubelet.kubeconfig  ·  storage/（local PV）</text>
+<rect x="50" y="486" width="602" height="112" rx="13" fill="#FCF2E4" stroke="#E4D3BA" stroke-width="1"/>
+<circle cx="72" cy="508" r="13" fill="#E4D3BA"/><text x="72" y="513" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">3</text>
+<text x="94" y="513" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14.5" font-weight="700" fill="#1E2B38" text-anchor="start">运行期还会改（不是普通文件）</text>
+<text x="66" y="535" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#5D4328" text-anchor="start">iptables / nftables：KUBE-*、CNI、flannel 规则与路由</text>
+<text x="66" y="554" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#5D4328" text-anchor="start">内核模块：br_netfilter、overlay（systemd ExecStartPre 每次 modprobe）</text>
+<text x="66" y="573" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#5D4328" text-anchor="start">Flannel 的 VXLAN 接口与路由； /var/lib/kubelet、/run/k3s、/run/flannel</text>
+<text x="66" y="592" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#5D4328" text-anchor="start">local-path PV 的数据在 storage/（节点本地，不复制）</text>
+<text x="696" y="160" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700" fill="#8C5A1F" text-anchor="start">安装脚本</text>
+<text x="696" y="185" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700" fill="#8C5A1F" text-anchor="start">不会替你改：</text>
+<text x="696" y="216" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.2" font-weight="400" fill="#67543D" text-anchor="start">×  hostname</text>
+<text x="696" y="243" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.2" font-weight="400" fill="#67543D" text-anchor="start">×  时间同步 / NTP</text>
+<text x="696" y="270" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.2" font-weight="400" fill="#67543D" text-anchor="start">×  swap</text>
+<text x="696" y="297" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.2" font-weight="400" fill="#67543D" text-anchor="start">×  /etc/sysctl.d</text>
+<text x="696" y="324" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.2" font-weight="400" fill="#67543D" text-anchor="start">×  防火墙 / 安全组</text>
+<text x="696" y="351" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.2" font-weight="400" fill="#67543D" text-anchor="start">×  开放业务端口</text>
+<text x="696" y="409" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="700" fill="#8C5A1F" text-anchor="start">它会做的：</text>
+<text x="696" y="435" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#67543D" text-anchor="start">✓ 启动前 modprobe</text>
+<text x="696" y="456" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#67543D" text-anchor="start">   br_netfilter / overlay</text>
+<text x="696" y="487" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#67543D" text-anchor="start">✓ SELinux 主机装 k3s-selinux</text>
+<text x="696" y="508" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#67543D" text-anchor="start">✓ 重装前清 KUBE- / flannel 规则</text>
+<text x="696" y="551" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" font-weight="700" fill="#8C5A1F" text-anchor="start">备份只看 3 处：</text>
+<text x="696" y="576" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#67543D" text-anchor="start">server/tls/</text>
+<text x="696" y="596" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#67543D" text-anchor="start">server/db/  ·  server/token</text>
+<text x="44" y="642" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">卸载会删：/etc/rancher/k3s、/var/lib/kubelet、/run/k3s、/run/flannel、data-dir（含 local-path 数据）、二进制与软链。</text>
+<text x="44" y="662" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">它不会删外部数据库、外部 PV，也不会替你删 Kubernetes 里的 Node 对象 —— 卸载后记得 kubectl delete node。</text>
+</svg>

@@ -62,7 +62,7 @@ aliases:
 ### 集群部署
 - [[Kubeadm/Kubeadm的使用|Kubeadm 使用]] - kubeadm join 命令详解
 - [[K3S/如何部署K3S|K3S 部署]] - 轻量级 K3S 集群部署
-- [[K3S/K3S 生产实践专题|K3S 生产实践专题]] - 安装改动、证书有效期、扩容与避坑清单
+- [[K3S/K3s 生产实践专题/00-K3s 专题总索引|K3s 生产实践专题]] - 3 卷 9 章：安装改动、证书有效期、扩容与避坑清单
 - [[Kubelet分析/Kubelet配置|Kubelet 配置]] - Kubelet 配置说明
 
 ## 🔐 安全与网络

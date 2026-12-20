@@ -84,7 +84,7 @@ mirrors:
 
 - [[Kubernetes常见问题]] - K8S 常见问题汇总
 - [[如何部署K3S]] - K3S 部署详细步骤
-- [[技术笔记/Kubernetes/K3S/K3S 生产实践专题|K3S 生产实践专题]] - 安装改动、证书与扩容
+- [[技术笔记/Kubernetes/K3S/K3s 生产实践专题/00-K3s 专题总索引|K3s 生产实践专题]] - 3 卷 9 章：安装改动、证书与扩容
 - [[技术笔记/Kubernetes/Docker/00 Docker配置|Docker]] - Docker 相关配置
 
 **返回**: [[Kubernetes]]
