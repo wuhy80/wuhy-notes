@@ -186,7 +186,9 @@ export async function buildReader({ content, out }) {
   const vectors = path.join(VAULT, 'cloudflare/embeddings.json');
   if (fs.existsSync(vectors)) write('embeddings.json', fs.readFileSync(vectors));
   write('_headers', '/index.html\n  Cache-Control: no-cache\n/index.json\n  Cache-Control: no-cache\n/assets/*\n  Cache-Control: no-cache\n/assets/chunks/*\n  Cache-Control: public, max-age=31536000, immutable\n/notes/*\n  Cache-Control: public, max-age=0, must-revalidate\n  X-Content-Type-Options: nosniff\n/static/*.json\n  Cache-Control: no-cache\n');
-  write('_routes.json', JSON.stringify({ version: 1, include: ['/*'], exclude: ['/assets/*', '/static/*', '/notes/*', '/index.json', '/plotly.min.js'] }));
+  // 《半坡》mp3/mp4 需要 Range 206（Safari 播放 / 拖动）；Pages 静态层不处理 Range，
+  // 因此 /static/* 不再绕过 Worker，由 worker.mjs 仅对歌曲媒体补字节区间，其余原样透传。
+  write('_routes.json', JSON.stringify({ version: 1, include: ['/*'], exclude: ['/assets/*', '/notes/*', '/index.json', '/plotly.min.js'] }));
   for (const rel of previousFiles) if (!generated.has(rel)) removeManaged(rel);
   fs.writeFileSync(previousPath, JSON.stringify({ revision: stamp, files: [...generated].sort() }));
   console.log('Markdown 阅读器：' + notes.length + ' 篇笔记，' + publicFiles.length + ' 个附件；构建 ' + ((performance.now() - started) / 1000).toFixed(2) + ' 秒 → ' + out);

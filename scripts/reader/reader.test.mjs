@@ -89,3 +89,39 @@ test('Pages Worker 保留 API 与静态资源，已知文章返回阅读器，�
   assert.equal((await request('/api/health')).status, 200);
   assert.equal((await request('/')).headers.get('Cache-Control'), 'no-cache');
 });
+
+test('Pages Worker 为《半坡》音频/视频返回 206 字节区间', async () => {
+  const bundled = await build({ entryPoints: [fileURLToPath(new URL('./worker.mjs', import.meta.url))], bundle: true, format: 'esm', write: false });
+  const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].contents).toString('base64'));
+  const bytes = new TextEncoder().encode('0123456789abcdefghijklmnopqrstuvwxyz');
+  const env = { ASSETS: { async fetch(request) {
+    const pathname = decodeURIComponent(new URL(request.url).pathname);
+    if (pathname === '/static/demos/banpo/media/banpo-01-full.mp3') return new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(bytes.byteLength) } });
+    if (pathname === '/static/demos/banpo/media/banpo-cover.jpg') return new Response('img', { headers: { 'Content-Type': 'image/jpeg' } });
+    return new Response('missing', { status: 404 });
+  } } };
+  const url = 'https://preview.local/static/demos/banpo/media/banpo-01-full.mp3';
+  const request = (headers = {}) => worker.fetch(new Request(url, { headers }), env, {});
+  let response = await request({ Range: 'bytes=10-19' });
+  assert.equal(response.status, 206);
+  assert.equal(response.headers.get('content-range'), 'bytes 10-19/36');
+  assert.equal(response.headers.get('content-length'), '10');
+  assert.equal(response.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(await response.text(), 'abcdefghij');
+  response = await request({ Range: 'bytes=30-' });
+  assert.equal(response.status, 206);
+  assert.equal(await response.text(), 'uvwxyz');
+  response = await request({ Range: 'bytes=-5' });
+  assert.equal(response.status, 206);
+  assert.equal(await response.text(), 'vwxyz');
+  response = await request({ Range: 'bytes=999-' });
+  assert.equal(response.status, 416);
+  assert.equal(response.headers.get('content-range'), 'bytes */36');
+  response = await request();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('accept-ranges'), 'bytes');
+  assert.equal(await response.text(), new TextDecoder().decode(bytes));
+  response = await worker.fetch(new Request('https://preview.local/static/demos/banpo/media/banpo-cover.jpg', { headers: { Range: 'bytes=0-1' } }), env, {});
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'img');
+});
