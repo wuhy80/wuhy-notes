@@ -12,6 +12,7 @@
 :root{
   --ink:#eef3f8; --muted:#93a3b5; --dim:#5f6f80; --line:rgba(200,225,245,.22);
   --hot:#ff7a3d; --cool:#5be0ff;
+  --ts:0 1px 2px rgba(0,0,0,.94),0 0 8px rgba(0,0,0,.88);   /* 标注文字的暗色衬底：压在亮色器件上也读得清 */
   --sans:"Bahnschrift","Segoe UI Variable Display","Segoe UI",-apple-system,"PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
   --mono:"Cascadia Mono","Consolas","SF Mono",Menlo,"Courier New",monospace;
   color-scheme:dark;
@@ -54,8 +55,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:var(-
 .t-meta{font-size:17px;letter-spacing:.14em;color:var(--muted)}
 .tag{display:flex;align-items:center;gap:12px;white-space:nowrap}
 .tag b{font:600 13px var(--mono);color:#0a0c10;background:var(--cool);padding:3px 7px;border-radius:3px;letter-spacing:.04em}
-.tag span{display:block;font-size:22px;font-weight:600;letter-spacing:.08em;text-shadow:0 1px 16px rgba(0,0,0,.8)}
-.tag small{display:block;font:500 12px var(--mono);letter-spacing:.24em;color:var(--muted);margin-top:2px}
+.tag span{display:block;font-size:22px;font-weight:600;letter-spacing:.08em;text-shadow:var(--ts),0 1px 16px rgba(0,0,0,.8)}
+.tag small{display:block;font:500 12px var(--mono);letter-spacing:.24em;color:var(--muted);margin-top:2px;text-shadow:var(--ts)}
 .tag.bot{flex-direction:row-reverse;text-align:right}
 .read{right:96px;top:388px;text-align:right;width:360px}
 .r-k{font:500 14px var(--mono);letter-spacing:.26em;color:var(--muted)}
@@ -77,13 +78,13 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:var(-
 .l-note{font-size:13px;letter-spacing:.08em;color:var(--dim);margin-top:14px}
 .call{width:320px}
 .call.L{text-align:right}
-.c-cn{display:block;font-size:26px;font-weight:600;letter-spacing:.1em;text-shadow:0 1px 16px rgba(0,0,0,.8)}
-.c-en{display:block;font:500 13px var(--mono);letter-spacing:.22em;color:var(--muted);margin-top:4px}
+.c-cn{display:block;font-size:26px;font-weight:600;letter-spacing:.1em;text-shadow:var(--ts),0 1px 16px rgba(0,0,0,.8)}
+.c-en{display:block;font:500 13px var(--mono);letter-spacing:.22em;color:var(--muted);margin-top:4px;text-shadow:var(--ts)}
 .call-line{stroke:rgba(160,225,255,.85)}
 .end{left:0;right:0;bottom:82px;text-align:center}
-.e-cn{font-size:44px;font-weight:600;letter-spacing:.14em}
-.e-tag{font-size:20px;letter-spacing:.12em;color:var(--muted);margin-top:8px}
-.e-note{font:400 12px var(--mono);letter-spacing:.14em;color:var(--dim);margin-top:22px}
+.e-cn{font-size:44px;font-weight:600;letter-spacing:.14em;text-shadow:var(--ts),0 2px 30px rgba(0,0,0,.7)}
+.e-tag{font-size:20px;letter-spacing:.12em;color:var(--muted);margin-top:8px;text-shadow:var(--ts)}
+.e-note{font:400 12px var(--mono);letter-spacing:.14em;color:var(--muted);margin-top:22px;text-shadow:var(--ts)}   /* 免责声明要读得清：不用 --dim */
 
 /* ---------- 载入 ---------- */
 #loader{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#020304;z-index:5;transition:opacity .8s ease}
