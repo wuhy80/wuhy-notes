@@ -29,6 +29,7 @@ status: active
 | 事件视界 · 原生 WebGL 黑洞着色器 | <https://wuhy-notes.pages.dev/static/demos/black-hole.html> | `assets/black-hole.html` |
 | 热，有迹可循 · iPhone 内部结构与散热系统（30 秒 HTML 短片） | <https://wuhy-notes.pages.dev/static/demos/iphone-thermal-film.html> | `assets/iphone-thermal-film.html` |
 | 冷静的核心 · iPhone 内部结构与散热系统（30 秒 HTML 短片，重制版） | <https://wuhy-notes.pages.dev/static/demos/iphone-calm-core.html> | `assets/iphone-calm-core.html` |
+| 半坡 · 原创歌曲（演唱 + 口白 + 歌词视频） | <https://wuhy-notes.pages.dev/static/demos/banpo/> | `assets/banpo/index.html` |
 
 > [!note] 模型对比台
 > 2026-12 横评的产物：13 道题，每个模型一个子目录（现有 GLM-5.4 与 deepseek-flash），左右方向键切题，各模型的单文件产出并排原样运行。题目、视频数据和加入新模型的方法见 [[2026-12 GPT-5.3-Codex 对 GPT-6.3-Astra（13 道编程题）]]。
@@ -47,6 +48,9 @@ status: active
 
 > [!note] 冷静的核心 · iPhone 内部结构与散热系统（重制版）
 > 2026-12-20 按同一份镜头脚本重做的 30 秒单文件 HTML 概念短片，与上一条旧版并存：产品摄影式影棚光（程序化灯光房烘成环境贴图 + 主光 / 轮廓光 / 补光）、不锈钢边框各向异性高光、磨砂玻璃背板、七层沿轴拆解配导轨虚线与防重叠标注、dolly zoom 推进到 A-SERIES 芯片发热、蓝→青→白雾状冷却流与中框升温、末镜正对裸片的 X 光版图与辉光呼吸定格。抗锯齿按显卡自适应（独显 2× MSAA + FXAA，Intel 核显仅 FXAA），帧率不足时自动逐档降低渲染分辨率。双击 `assets/iphone-calm-core.html` 即可离线观看（约 0.62 MB）；源码在 `assets/iphone-calm-core/`，`node build.mjs` 可重新构建。分镜、剧照与踩坑记录见 [[冷静的核心 — iPhone 内部结构与散热系统]]。
+
+> [!note] 半坡 · 原创歌曲
+> 2026-12-20 新增的原创叙事民谣：词 / 制作 DeepSeek，曲 / 编曲 / AI 主唱 ACE-Step 1.5。包含完整版（演唱 + 开场/尾声口白）、纯享演唱版、独白配音版、纯伴奏版，以及 720p 歌词视频；播放页支持四种版本切换与同步歌词，点歌词可跳转。故事、措辞与旋律均为原创，气质上向《山丘》的回望与宽厚致意；说明与歌词见 [[半坡 — 一首关于中途停下来的歌]]。
 
 > [!note] 两种 Demo 的区别
 > 前三个是 Three.js 手写场景（带交互与动画）；Forma 系列是**参数化建模**产物——声明式脚本生成水密网格、GLB 模型、四视图渲染和 SVG 工程图，源码在 `forma-3d/`，可用 `npx forma-3d` 复现。`forma-3d.html` 用 `<model-viewer>` 提供可拖拽的实时预览，`forma-3d-twin.html` 把同一批 GLB 接进 Three.js，叠加轿厢运行、信标旋转、工序扫描与流向箭头动画。

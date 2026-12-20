@@ -154,6 +154,9 @@ export async function buildReader({ content, out }) {
       const full = path.join(formaModels, name);
       if (fs.existsSync(full)) write('static/demos/forma-3d/' + name, fs.readFileSync(full));
     }
+    // 原创歌曲《半坡》：独立播放页 + 音频、封面、歌词视频。
+    const banpoDir = path.join(demoAssets, 'banpo');
+    if (fs.existsSync(banpoDir)) copyTree(banpoDir, 'static/demos/banpo');
   }
   write('plotly.min.js', fs.readFileSync(path.join(VAULT, 'cloudflare/plotly.min.js')));
   const bundle = await build({
