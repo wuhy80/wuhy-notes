@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aura · 听见安静</title>
+<style>
+  :root {
+    --bg: #f5f2ec; --ink: #17181c; --muted: #6d6a63; --line: #ded8cc;
+    --gold: #b08a55; --card: #fffdf8; --dark: #14151a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: auto; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  .progress { position: fixed; left: 0; top: 0; height: 2px; width: 0; background: var(--gold); z-index: 50; transition: width .1s linear; }
+  nav { position: fixed; inset: 0 0 auto 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; padding: 18px 5vw; backdrop-filter: blur(14px); background: rgba(245,242,236,.72); border-bottom: 1px solid rgba(222,216,204,.6); }
+  .logo { font: 700 20px/1 Georgia, "Times New Roman", serif; letter-spacing: .34em; }
+  .logo span { color: var(--gold); }
+  nav ul { list-style: none; display: flex; gap: 28px; margin: 0; padding: 0; font-size: 13.5px; letter-spacing: .08em; color: #45433e; }
+  nav ul a { transition: color .2s; } nav ul a:hover { color: var(--gold); }
+  nav .bag { font-size: 12.5px; letter-spacing: .12em; border: 1px solid var(--ink); border-radius: 999px; padding: 7px 16px; transition: all .25s; }
+  nav .bag:hover { background: var(--ink); color: #fff; }
+
+  .hero { min-height: 100vh; display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; gap: 2vw; padding: 110px 5vw 50px; position: relative; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; right: -12vw; top: -16vw; width: 56vw; height: 56vw; border-radius: 50%; background: radial-gradient(circle, rgba(176,138,85,.18), rgba(176,138,85,0) 65%); pointer-events: none; }
+  .eyebrow { font-size: 12px; letter-spacing: .32em; color: var(--gold); text-transform: uppercase; margin: 0 0 22px; display: flex; align-items: center; gap: 12px; }
+  .eyebrow::before { content: ""; width: 34px; height: 1px; background: var(--gold); display: inline-block; }
+  h1 { font: 600 clamp(42px, 5.6vw, 78px)/1.12 "Songti SC", "SimSun", Georgia, serif; letter-spacing: .02em; margin: 0 0 26px; }
+  h1 em { font-style: normal; color: var(--gold); }
+  .hero .lead { max-width: 480px; color: var(--muted); font-size: 16.5px; margin: 0 0 34px; }
+  .cta-row { display: flex; gap: 14px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 28px; border-radius: 999px; font-size: 14px; letter-spacing: .1em; transition: transform .25s, box-shadow .25s, background .25s; }
+  .btn.primary { background: var(--ink); color: #fff; box-shadow: 0 12px 30px rgba(20,20,25,.18); }
+  .btn.primary:hover { transform: translateY(-2px); box-shadow: 0 18px 36px rgba(20,20,25,.25); }
+  .btn.ghost { color: var(--ink); border-bottom: 1px solid rgba(23,24,28,.3); border-radius: 0; padding-left: 4px; padding-right: 4px; }
+  .btn.ghost:hover { color: var(--gold); }
+  .hero-stats { display: flex; gap: 40px; margin-top: 56px; }
+  .hero-stats b { display: block; font: 600 32px/1 Georgia, serif; color: var(--ink); }
+  .hero-stats span { font-size: 12px; color: var(--muted); letter-spacing: .12em; }
+  .hero-art { position: relative; display: grid; place-items: center; }
+  .hero-art svg { width: min(92%, 560px); height: auto; filter: drop-shadow(0 36px 42px rgba(30,26,20,.22)); animation: float 6s ease-in-out infinite; }
+  @keyframes float { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-14px) rotate(1deg); } }
+  .scroll-hint { position: absolute; left: 5vw; bottom: 26px; font-size: 11px; letter-spacing: .24em; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+  .scroll-hint i { display: block; width: 1px; height: 32px; background: linear-gradient(var(--muted), transparent); animation: hint 1.8s ease-in-out infinite; }
+  @keyframes hint { 0%,100% { transform: scaleY(.4); transform-origin: top; opacity: .4; } 50% { transform: scaleY(1); opacity: 1; } }
+
+  section { padding: 110px 5vw; }
+  .sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 30px; margin-bottom: 54px; }
+  .sec-head h2 { font: 600 clamp(28px, 3.4vw, 44px)/1.2 "Songti SC", "SimSun", Georgia, serif; margin: 0; }
+  .sec-head p { margin: 0; color: var(--muted); max-width: 420px; font-size: 14.5px; }
+  .kicker { font-size: 11.5px; letter-spacing: .3em; color: var(--gold); margin: 0 0 12px; }
+
+  .features { background: var(--dark); color: #f2efe9; }
+  .features .sec-head p { color: #a9a69e; }
+  .feature-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .feature { background: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.015)); border: 1px solid rgba(255,255,255,.09); border-radius: 20px; padding: 30px 26px 28px; transition: transform .35s, border-color .35s; }
+  .feature:hover { transform: translateY(-6px); border-color: rgba(176,138,85,.65); }
+  .feature .num { font: 600 40px/1 Georgia, serif; color: var(--gold); display: flex; align-items: baseline; gap: 6px; }
+  .feature .num small { font: 13px/1 system-ui, sans-serif; color: #b9b5ab; letter-spacing: .08em; }
+  .feature h3 { font-size: 16px; margin: 26px 0 8px; letter-spacing: .06em; }
+  .feature p { margin: 0; font-size: 13.5px; color: #a9a69e; line-height: 1.75; }
+  .feature .ico { width: 34px; height: 34px; margin-bottom: 20px; color: var(--gold); }
+  .feature:nth-child(2) { transition-delay: .08s; } .feature:nth-child(3) { transition-delay: .16s; } .feature:nth-child(4) { transition-delay: .24s; }
+
+  .specs { display: grid; grid-template-columns: .9fr 1.1fr; gap: 6vw; align-items: start; }
+  .specs .sticky { position: sticky; top: 110px; }
+  .spec-list { margin: 0; }
+  .spec-row { display: flex; justify-content: space-between; align-items: baseline; padding: 17px 0; border-bottom: 1px solid var(--line); gap: 20px; }
+  .spec-row dt { color: var(--muted); font-size: 13.5px; letter-spacing: .06em; margin: 0; }
+  .spec-row dd { margin: 0; font-weight: 600; font-size: 14.5px; text-align: right; }
+  .specs-art { background: linear-gradient(150deg, #ece7dc, #f9f6ef); border: 1px solid var(--line); border-radius: 26px; padding: 34px; display: grid; place-items: center; min-height: 360px; }
+  .specs-art svg { width: 100%; max-width: 420px; height: auto; }
+
+  .pricing { background: #eee9de; }
+  .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: stretch; }
+  .price { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 32px 30px 30px; display: flex; flex-direction: column; transition: transform .3s, box-shadow .3s; }
+  .price:hover { transform: translateY(-8px); box-shadow: 0 24px 46px rgba(30,26,20,.12); }
+  .price.featured { background: var(--dark); color: #f3f0e9; border-color: var(--dark); position: relative; }
+  .price.featured .tag { position: absolute; top: -12px; left: 30px; background: var(--gold); color: #14151a; font-size: 11px; letter-spacing: .16em; padding: 4px 12px; border-radius: 999px; }
+  .price h3 { font: 600 22px/1.2 Georgia, serif; margin: 0 0 6px; }
+  .price .sub { font-size: 13px; color: var(--muted); margin: 0 0 22px; }
+  .price.featured .sub { color: #a9a69e; }
+  .price .amount { font: 600 38px/1 Georgia, serif; margin-bottom: 24px; }
+  .price .amount small { font-size: 14px; font-weight: 400; color: var(--muted); }
+  .price ul { list-style: none; margin: 0 0 28px; padding: 0; font-size: 13.5px; color: #514e48; display: grid; gap: 10px; }
+  .price.featured ul { color: #c9c5bc; }
+  .price li { display: flex; gap: 10px; align-items: flex-start; }
+  .price li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 8px; border-radius: 50%; background: var(--gold); }
+  .price .buy { margin-top: auto; text-align: center; padding: 13px 18px; border-radius: 999px; font-size: 13.5px; letter-spacing: .12em; border: 1px solid var(--ink); transition: all .25s; }
+  .price .buy:hover { background: var(--ink); color: #fff; }
+  .price.featured .buy { background: var(--gold); border-color: var(--gold); color: #14151a; }
+  .price.featured .buy:hover { background: #c9a26a; border-color: #c9a26a; }
+  .color-dots { display: flex; gap: 8px; margin-bottom: 18px; }
+  .color-dots i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); display: block; }
+
+  footer { background: var(--dark); color: #b9b5ab; padding: 60px 5vw 34px; }
+  .foot-grid { display: flex; justify-content: space-between; gap: 40px; flex-wrap: wrap; }
+  footer .logo { color: #f2efe9; font-size: 22px; }
+  footer h4 { color: #f2efe9; font-size: 12.5px; letter-spacing: .16em; margin: 0 0 14px; font-weight: 600; }
+  footer ul { list-style: none; margin: 0; padding: 0; font-size: 13px; display: grid; gap: 8px; }
+  footer a:hover { color: var(--gold); }
+  .foot-bottom { border-top: 1px solid rgba(255,255,255,.1); margin-top: 46px; padding-top: 20px; display: flex; justify-content: space-between; font-size: 12px; color: #85827a; flex-wrap: wrap; gap: 10px; }
+
+  .reveal { opacity: 0; transform: translateY(34px); transition: opacity .9s cubic-bezier(.22,.7,.25,1), transform .9s cubic-bezier(.22,.7,.25,1); }
+  .reveal.in { opacity: 1; transform: none; }
+  .hero .anim { opacity: 0; transform: translateY(26px); animation: rise .9s cubic-bezier(.22,.7,.25,1) forwards; }
+  .hero .anim:nth-child(1) { animation-delay: .15s; } .hero .anim:nth-child(2) { animation-delay: .3s; }
+  .hero .anim:nth-child(3) { animation-delay: .45s; } .hero .anim:nth-child(4) { animation-delay: .6s; }
+  .hero .art-anim { opacity: 0; animation: show 1.3s ease .25s forwards; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  @keyframes show { to { opacity: 1; } }
+  @media (max-width: 900px) {
+    .hero, .specs { grid-template-columns: 1fr; } .hero-art { order: -1; } .feature-grid { grid-template-columns: 1fr 1fr; } .price-grid { grid-template-columns: 1fr; }
+    nav ul { display: none; } .sec-head { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="progress" id="prog"></div>
+<nav>
+  <div class="logo">AUR<span>A</span></div>
+  <ul><li><a href="#features">亮点</a></li><li><a href="#specs">规格</a></li><li><a href="#pricing">价格</a></li></ul>
+  <a class="bag" href="#pricing">预约体验</a>
+</nav>
+
+<header class="hero">
+  <div>
+    <p class="eyebrow anim">Aura · 无线降噪头戴耳机</p>
+    <h1 class="anim">听见，<em>安静。</em></h1>
+    <p class="lead anim">Aura 用 48 分贝的深度降噪，把喧嚣留在耳罩之外。40 mm 定制动圈与空间音频，让每一次聆听都是专属于你的声场。</p>
+    <div class="cta-row anim">
+      <a class="btn primary" href="#pricing">¥1,299 起 · 立即预约</a>
+      <a class="btn ghost" href="#features">了解亮点 →</a>
+    </div>
+    <div class="hero-stats anim">
+      <div><b>−48<span style="font-size:16px"> dB</span></b><span>深度主动降噪</span></div>
+      <div><b>60<span style="font-size:16px"> h</span></b><span>超长续航</span></div>
+      <div><b>40<span style="font-size:16px"> mm</span></b><span>定制动圈单元</span></div>
+    </div>
+  </div>
+  <div class="hero-art art-anim">
+    <svg viewBox="0 0 500 480" aria-label="Aura 头戴式耳机" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#f4efe6"/><stop offset=".28" stop-color="#c2baaa"/><stop offset=".55" stop-color="#8d8576"/><stop offset=".78" stop-color="#d8d0c0"/><stop offset="1" stop-color="#6f6759"/>
+        </linearGradient>
+        <linearGradient id="cup" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#3a3b40"/><stop offset=".4" stop-color="#232429"/><stop offset="1" stop-color="#0f1013"/>
+        </linearGradient>
+        <radialGradient id="pad" cx=".4" cy=".35" r=".8">
+          <stop offset="0" stop-color="#4a463f"/><stop offset=".55" stop-color="#2c2925"/><stop offset="1" stop-color="#151412"/>
+        </radialGradient>
+        <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#9c9384"/><stop offset=".35" stop-color="#e8e1d4"/><stop offset=".6" stop-color="#b9b1a2"/><stop offset="1" stop-color="#7c7465"/>
+        </linearGradient>
+        <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="16"/></filter>
+      </defs>
+      <!-- ground shadow -->
+      <ellipse cx="250" cy="444" rx="168" ry="18" fill="#2a241c" opacity=".22" filter="url(#soft)"/>
+      <!-- headband -->
+      <path d="M104 250 C104 92 184 46 250 46 C316 46 396 92 396 250" fill="none" stroke="url(#band)" stroke-width="34" stroke-linecap="round"/>
+      <path d="M112 236 C114 110 184 66 250 66 C316 66 386 110 388 236" fill="none" stroke="url(#cup)" stroke-width="14" stroke-linecap="round" opacity=".92"/>
+      <path d="M138 196 C150 110 200 82 250 82 C300 82 350 110 362 196" fill="none" stroke="#f4efe6" stroke-width="4" stroke-linecap="round" opacity=".5"/>
+      <!-- yoke left -->
+      <path d="M104 232 L104 284" stroke="#9a927f" stroke-width="22" stroke-linecap="round"/>
+      <!-- yoke right -->
+      <path d="M396 232 L396 284" stroke="#9a927f" stroke-width="22" stroke-linecap="round"/>
+      <!-- left ear cup -->
+      <g transform="translate(104 346) rotate(-8)">
+        <ellipse cx="0" cy="0" rx="66" ry="92" fill="url(#cup)"/>
+        <ellipse cx="0" cy="0" rx="66" ry="92" fill="none" stroke="url(#metal)" stroke-width="5"/>
+        <ellipse cx="-8" cy="-4" rx="44" ry="70" fill="url(#pad)"/>
+        <ellipse cx="-8" cy="-4" rx="44" ry="70" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
+        <ellipse cx="-12" cy="-8" rx="26" ry="46" fill="none" stroke="#0a0a0b" stroke-width="3"/>
+        <text x="-8" y="2" text-anchor="middle" font-family="Georgia, serif" font-size="15" fill="#b08a55" letter-spacing="2">A</text>
+        <path d="M-48 -62 q14 -18 34 -20" stroke="rgba(255,255,255,.35)" stroke-width="5" fill="none" stroke-linecap="round"/>
+      </g>
+      <!-- right ear cup -->
+      <g transform="translate(396 346) rotate(8)">
+        <ellipse cx="0" cy="0" rx="66" ry="92" fill="url(#cup)"/>
+        <ellipse cx="0" cy="0" rx="66" ry="92" fill="none" stroke="url(#metal)" stroke-width="5"/>
+        <ellipse cx="8" cy="-4" rx="44" ry="70" fill="url(#pad)"/>
+        <ellipse cx="8" cy="-4" rx="44" ry="70" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
+        <ellipse cx="12" cy="-8" rx="26" ry="46" fill="none" stroke="#0a0a0b" stroke-width="3"/>
+        <text x="8" y="2" text-anchor="middle" font-family="Georgia, serif" font-size="15" fill="#b08a55" letter-spacing="2">A</text>
+        <path d="M30 -64 q16 12 22 30" stroke="rgba(255,255,255,.3)" stroke-width="5" fill="none" stroke-linecap="round"/>
+      </g>
+      <!-- accent ring on cups -->
+      <circle cx="104" cy="290" r="9" fill="#b08a55"/><circle cx="396" cy="290" r="9" fill="#b08a55"/>
+    </svg>
+  </div>
+  <div class="scroll-hint"><i></i> 自动演示约 25 秒</div>
+</header>
+
+<section class="features" id="features">
+  <div class="sec-head reveal">
+    <div><p class="kicker">FEATURES</p><h2>安静之外，<br>还有更多。</h2></div>
+    <p>从降噪、声学到佩戴，Aura 的每一处设计都服务于同一件事：让你更专注地听。</p>
+  </div>
+  <div class="feature-grid">
+    <div class="feature reveal">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2" y="13" width="4" height="7" rx="1.5"/><rect x="18" y="13" width="4" height="7" rx="1.5"/><path d="M20 20v1a2 2 0 0 1-2 2h-4"/></svg>
+      <div class="num">−48<small>dB</small></div>
+      <h3>自适应深度降噪</h3>
+      <p>6 颗麦克风实时感知环境噪声，每秒 48,000 次校准反向声波，地铁、机舱都能一键静音。</p>
+    </div>
+    <div class="feature reveal">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <div class="num">60<small>h</small></div>
+      <h3>超长续航</h3>
+      <p>关闭降噪续航 60 小时，开启降噪 40 小时；快充 10 分钟即可连续聆听 8 小时。</p>
+    </div>
+    <div class="feature reveal">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>
+      <div class="num">40<small>mm</small></div>
+      <h3>定制动圈单元</h3>
+      <p>镀铍振膜与双层阻尼腔体，低频下潜有力、人声通透自然，宽达 40 kHz 频响。</p>
+    </div>
+    <div class="feature reveal">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v18M5 8l14 8M19 8L5 16"/></svg>
+      <div class="num">360°</div>
+      <h3>空间音频</h3>
+      <p>动态头部追踪，声音随头部转动保持在空间原位，听 Live、看电影都像身临现场。</p>
+    </div>
+  </div>
+</section>
+
+<section id="specs">
+  <div class="specs">
+    <div class="sticky reveal">
+      <p class="kicker">SPECIFICATIONS</p>
+      <h2 style="font: 600 clamp(28px, 3.4vw, 44px)/1.2 Georgia, serif; margin: 0 0 26px;">把参数，<br>写成体验。</h2>
+      <div class="specs-art">
+        <svg viewBox="0 0 300 220" aria-label="Aura 侧面结构">
+          <ellipse cx="150" cy="196" rx="110" ry="12" fill="#2a241c" opacity=".12"/>
+          <path d="M42 122 C42 48 84 20 150 20 C216 20 258 48 258 122" fill="none" stroke="#2b2b2f" stroke-width="18" stroke-linecap="round"/>
+          <path d="M50 120 C50 58 88 32 150 32 C212 32 250 58 250 120" fill="none" stroke="#d8d0c0" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+          <g transform="translate(74 128) rotate(-7)">
+            <ellipse cx="0" cy="0" rx="42" ry="62" fill="#1d1e22" stroke="#9a927f" stroke-width="4"/>
+            <ellipse cx="6" cy="0" rx="28" ry="46" fill="#2f2c27" stroke="rgba(255,255,255,.1)" stroke-width="2"/>
+            <circle cx="0" cy="0" r="5" fill="#b08a55"/>
+          </g>
+          <g transform="translate(226 128) rotate(7)">
+            <ellipse cx="0" cy="0" rx="42" ry="62" fill="#1d1e22" stroke="#9a927f" stroke-width="4"/>
+            <ellipse cx="-6" cy="0" rx="28" ry="46" fill="#2f2c27" stroke="rgba(255,255,255,.1)" stroke-width="2"/>
+            <circle cx="0" cy="0" r="5" fill="#b08a55"/>
+          </g>
+          <path d="M112 128 C126 140 174 140 188 128" stroke="#b08a55" stroke-width="2" fill="none" stroke-dasharray="4 6"/>
+        </svg>
+      </div>
+    </div>
+    <dl class="spec-list reveal">
+      <div class="spec-row"><dt>驱动单元</dt><dd>40 mm 镀铍定制动圈</dd></div>
+      <div class="spec-row"><dt>频率响应</dt><dd>20 Hz – 40 kHz</dd></div>
+      <div class="spec-row"><dt>主动降噪</dt><dd>最高 −48 dB · 自适应</dd></div>
+      <div class="spec-row"><dt>蓝牙版本</dt><dd>Bluetooth 5.4 · 双设备连接</dd></div>
+      <div class="spec-row"><dt>音频编码</dt><dd>LDAC / AAC / SBC</dd></div>
+      <div class="spec-row"><dt>续航时间</dt><dd>60 小时（关降噪）/ 40 小时（开降噪）</dd></div>
+      <div class="spec-row"><dt>快速充电</dt><dd>10 分钟 = 8 小时</dd></div>
+      <div class="spec-row"><dt>麦克风</dt><dd>6 麦克风阵列 · ENC 通话降噪</dd></div>
+      <div class="spec-row"><dt>重量</dt><dd>268 g</dd></div>
+      <div class="spec-row"><dt>材质</dt><dd>记忆棉耳罩 · 蛋白皮 · 铝合金头梁</dd></div>
+      <div class="spec-row"><dt>配色</dt><dd>曜石黑 / 月光银 / 香槟金</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="pricing" id="pricing">
+  <div class="sec-head reveal">
+    <div><p class="kicker">PRICING</p><h2>选择你的<br>安静版本。</h2></div>
+    <p>三档方案均支持 7 天无理由试听与 2 年官方质保。首发期间下单，享免费刻字服务。</p>
+  </div>
+  <div class="price-grid">
+    <div class="price reveal">
+      <div class="color-dots"><i style="background:#232429"></i></div>
+      <h3>Aura</h3>
+      <p class="sub">标准版 · 曜石黑</p>
+      <div class="amount">¥1,299</div>
+      <ul><li>40 mm 定制动圈单元</li><li>−42 dB 主动降噪</li><li>50 小时续航</li><li>蓝牙 5.4 · 双设备连接</li><li>3.5 mm 音频线 + USB-C 充电线</li></ul>
+      <a class="buy" href="#specs">选择 Aura</a>
+    </div>
+    <div class="price featured reveal">
+      <div class="tag">最受欢迎</div>
+      <div class="color-dots"><i style="background:#d8d0c0"></i><i style="background:#232429"></i></div>
+      <h3>Aura Pro</h3>
+      <p class="sub">进阶版 · 月光银 / 曜石黑</p>
+      <div class="amount">¥1,999</div>
+      <ul><li>−48 dB 自适应深度降噪</li><li>360° 空间音频 + 头部追踪</li><li>60 小时续航 · 快充 10 分钟 = 8 小时</li><li>LDAC 无损传输</li><li>铝合金头梁 · 蛋白皮记忆棉耳罩</li><li>附赠定制硬壳收纳包</li></ul>
+      <a class="buy" href="#specs">选择 Aura Pro</a>
+    </div>
+    <div class="price reveal">
+      <div class="color-dots"><i style="background:#b08a55"></i></div>
+      <h3>Aura Studio</h3>
+      <p class="sub">典藏版 · 香槟金</p>
+      <div class="amount">¥2,699</div>
+      <ul><li>Aura Pro 全部功能</li><li>手工拉丝香槟金表壳</li><li>专属编号铭牌 + 私人刻字</li><li>Hi-Res 有线模式 · 0.78 mm 平衡接口</li><li>皮革旅行盒 + 专属定制音效文件</li><li>优先客服与终身耳罩更换 5 折</li></ul>
+      <a class="buy" href="#specs">选择 Aura Studio</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="foot-grid">
+    <div style="max-width:280px">
+      <div class="logo">AUR<span>A</span></div>
+      <p style="margin:18px 0 0; font-size:13.5px; line-height:1.8;">Aura 是一个虚构的声学品牌，本页面用于展示产品发布网页的排版与动效设计。</p>
+    </div>
+    <div><h4>产品</h4><ul><li><a href="#features">功能亮点</a></li><li><a href="#specs">规格参数</a></li><li><a href="#pricing">价格方案</a></li></ul></div>
+    <div><h4>支持</h4><ul><li><a href="#specs">使用手册</a></li><li><a href="#specs">保修政策</a></li><li><a href="#specs">常见问题</a></li></ul></div>
+    <div><h4>关注</h4><ul><li><a href="#pricing">官方微博</a></li><li><a href="#pricing">微信公众号</a></li><li><a href="#pricing">哔哩哔哩</a></li></ul></div>
+  </div>
+  <div class="foot-bottom"><span>© 2026 Aura Acoustics. 虚构品牌，仅供演示。</span><span>听见安静 · Designed for focus</span></div>
+</footer>
+
+<script>
+(function () {
+  // scroll reveal
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
+  }, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
+  document.querySelectorAll(".reveal").forEach(function (el) { io.observe(el); });
+
+  // top scroll progress
+  var prog = document.getElementById("prog");
+  function updateBar() {
+    var max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    prog.style.width = Math.min(100, scrollY / max * 100) + "%";
+  }
+  addEventListener("scroll", updateBar, { passive: true });
+  addEventListener("resize", updateBar);
+  updateBar();
+
+  // auto scroll: start 2s after load, reach bottom in 25s, then stop
+  var started = false, cancelled = false;
+  var DELAY = 2000, DURATION = 25000;
+  function autoScroll() {
+    if (started || cancelled) return;
+    started = true;
+    var t0 = performance.now();
+    var startY = window.scrollY;
+    function ease(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+    function step(now) {
+      if (cancelled) return;
+      var u = Math.min(1, (now - t0) / DURATION);
+      var max = docMax();
+      // ease-in-out; reaches max exactly at the end
+      var y = startY + (max - startY) * ease(u);
+      window.scrollTo(0, y);
+      if (u < 1) requestAnimationFrame(step);
+      else window.scrollTo(0, max);
+    }
+    requestAnimationFrame(step);
+  }
+  function docMax() { return Math.max(0, document.documentElement.scrollHeight - innerHeight); }
+  // user interaction stops the demo so manual browsing feels natural
+  function cancel() { if (started && !cancelled) { cancelled = true; } }
+  ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (ev) {
+    addEventListener(ev, function (e) {
+      // ignore clicks before demo starts? any interaction cancels the auto tour
+      if (started && e.isTrusted) cancelled = true;
+    }, { passive: true });
+  });
+  setTimeout(autoScroll, DELAY);
+})();
+</script>
+</body>
+</html>

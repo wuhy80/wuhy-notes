@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-label="K3s 证书时间轴：叶子证书 365 天，在到期前 120 天内启动 K3s 会续期；CA 证书 10 年不自动续期">
+<defs><marker id="f04-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8C5A1F"/></marker></defs>
+<rect x="0.5" y="0.5" width="959" height="559" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">04 · CERTIFICATES</text>
+<text x="44" y="78" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#1E2B38" text-anchor="start">证书的 365 天：续期发生在启动那一刻</text>
+<text x="44" y="106" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#5B6B79" text-anchor="start">叶子证书一年一换，自签 CA 十年不动；别把两者的续期方式混在一起。</text>
+<text x="44" y="148" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="700" fill="#1E2B38" text-anchor="start">叶子证书 · client / server（含 kubelet、kube-proxy 等）</text>
+<rect x="70" y="168" width="544" height="58" rx="10" fill="#EAF4F0" stroke="#C4DDD4"/>
+<rect x="614" y="168" width="266" height="58" rx="10" fill="#FCF2E4" stroke="#E4D3BA"/>
+<text x="342" y="202" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" text-anchor="middle" fill="#1F766D">正常使用（365 天有效期）</text>
+<text x="747" y="190" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.5" text-anchor="middle" fill="#8C5A1F" font-weight="700">到期前 120 天起</text>
+<text x="747" y="211" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" text-anchor="middle" fill="#8C5A1F">启动 K3s 可自动续期</text>
+<line x1="70" y1="162" x2="70" y2="234" stroke="#8A7A68" stroke-width="1.5"/>
+<line x1="614" y1="162" x2="614" y2="234" stroke="#8A7A68" stroke-width="1.5"/>
+<line x1="880" y1="162" x2="880" y2="234" stroke="#8A7A68" stroke-width="1.5"/>
+<text x="70" y="252" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">第 0 天 · 签发</text>
+<text x="614" y="252" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="700" fill="#8C5A1F" text-anchor="middle">第 245 天</text>
+<text x="880" y="252" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="end">第 365 天 · 到期</text>
+<path d="M614 118 H880" stroke="#8C5A1F" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#f04-arrow)"/>
+<text x="618" y="112" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#8C5A1F" text-anchor="start">只在这段时间内启动，才会『顺手』续期</text>
+<text x="44" y="286" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#5B6B79" text-anchor="start">K3s 每次启动时：已过期，或距到期 ≤120 天 → 自动续期（复用原私钥）。证书巡检每 30 分钟发 Warning Event。</text>
+<text x="44" y="326" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="700" fill="#1E2B38" text-anchor="start">CA 证书 · 默认自签（server / client / request-header / etcd）</text>
+<rect x="70" y="346" width="728" height="56" rx="10" fill="#EEF4F8" stroke="#C8D8E4"/>
+<rect x="798" y="346" width="82" height="56" rx="10" fill="#FAE4E0" stroke="#D9B5AC"/>
+<text x="434" y="380" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="14" text-anchor="middle" fill="#2F5D7C">10 年有效期 · 不自动续期</text>
+<text x="839" y="370" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" text-anchor="middle" fill="#8E3C33" font-weight="700">最后 1 年</text>
+<text x="839" y="387" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11" text-anchor="middle" fill="#8E3C33">CA Warning</text>
+<line x1="70" y1="340" x2="70" y2="408" stroke="#8A7A68" stroke-width="1.5"/>
+<line x1="798" y1="340" x2="798" y2="408" stroke="#8A7A68" stroke-width="1.5"/>
+<line x1="880" y1="340" x2="880" y2="408" stroke="#8A7A68" stroke-width="1.5"/>
+<text x="70" y="427" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">第 0 年</text>
+<text x="798" y="427" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="700" fill="#8E3C33" text-anchor="middle">第 9 年</text>
+<text x="880" y="427" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="end">第 10 年</text>
+<text x="44" y="456" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.7" font-weight="400" fill="#5B6B79" text-anchor="start">到期必须手动 k3s certificate rotate-ca；默认自签 CA 轮换有破坏性：secure token 的 CA hash、Pod 信任都要处理。</text>
+<rect x="44" y="478" width="280" height="56" rx="12" fill="#FFFFFF" stroke="#DEE3E7" stroke-width="1"/>
+<text x="58" y="500" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#1E2B38" text-anchor="start">server token</text>
+<text x="58" y="520" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#5B6B79" text-anchor="start">静态 · 不自动过期</text>
+<rect x="340" y="478" width="280" height="56" rx="12" fill="#FFFFFF" stroke="#DEE3E7" stroke-width="1"/>
+<text x="354" y="500" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#1E2B38" text-anchor="start">bootstrap token</text>
+<text x="354" y="520" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#5B6B79" text-anchor="start">默认 24h 过期</text>
+<rect x="636" y="478" width="280" height="56" rx="12" fill="#FFFFFF" stroke="#DEE3E7" stroke-width="1"/>
+<text x="650" y="500" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="700" fill="#1E2B38" text-anchor="start">kubeconfig 拷贝</text>
+<text x="650" y="520" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#5B6B79" text-anchor="start">不会自动更新</text>
+</svg>

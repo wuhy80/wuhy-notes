@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" role="img" aria-label="K3s 端口地图：6443，10250，8472 或 51820，2379 到 2380，5001 的用途与方向">
+<rect x="0.5" y="0.5" width="959" height="619" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">02 · PORTS &amp; FIREWALL</text>
+<text x="44" y="78" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#1E2B38" text-anchor="start">K3s 端口地图：谁连谁、要开哪个口</text>
+<text x="44" y="106" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#5B6B79" text-anchor="start">方向比端口号更重要：只放行集群内网需要的流量。</text>
+<rect x="36" y="122" width="888" height="72" rx="14" fill="#FFFFFF" stroke="#E1E4E8" stroke-width="1.2"/>
+<rect x="50" y="133" width="177" height="50" rx="11" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1.2"/>
+<text x="138" y="165" font-family="JetBrains Mono, Consolas, monospace" font-size="17" font-weight="700" text-anchor="middle" fill="#2F5D7C">6443 / TCP</text>
+<text x="242" y="151" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">Agent → Server：supervisor 注册 + kube-apiserver</text>
+<text x="242" y="173" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">固定入口和所有 server 都要放行 6443；不要把 API 裸露公网。</text>
+<rect x="778" y="144" width="130" height="28" rx="14" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1"/>
+<text x="843" y="163" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" fill="#2F5D7C" text-anchor="middle">agent → server</text>
+<rect x="36" y="204" width="888" height="72" rx="14" fill="#FFFFFF" stroke="#E1E4E8" stroke-width="1.2"/>
+<rect x="50" y="215" width="177" height="50" rx="11" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1.2"/>
+<text x="138" y="247" font-family="JetBrains Mono, Consolas, monospace" font-size="17" font-weight="700" text-anchor="middle" fill="#1F766D">10250 / TCP</text>
+<text x="242" y="233" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">所有节点 ↔ 所有节点：kubelet API 与 metrics</text>
+<text x="242" y="255" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">使用 metrics-server 时节点间要互达；执行日志、exec 也走它。</text>
+<rect x="778" y="226" width="130" height="28" rx="14" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1"/>
+<text x="843" y="245" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" fill="#1F766D" text-anchor="middle">all ↔ all</text>
+<rect x="36" y="286" width="888" height="72" rx="14" fill="#FFFFFF" stroke="#E1E4E8" stroke-width="1.2"/>
+<rect x="50" y="297" width="177" height="50" rx="11" fill="#F3EEF8" stroke="#D9CCE4" stroke-width="1.2"/>
+<text x="138" y="329" font-family="JetBrains Mono, Consolas, monospace" font-size="17" font-weight="700" text-anchor="middle" fill="#67517E">8472 / UDP</text>
+<text x="242" y="315" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">Flannel VXLAN（默认后端）· 所有节点互访</text>
+<text x="242" y="337" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">WireGuard 后端改用 51820 / 51821 UDP；不要把 8472 暴露公网。</text>
+<rect x="778" y="308" width="130" height="28" rx="14" fill="#F3EEF8" stroke="#D9CCE4" stroke-width="1"/>
+<text x="843" y="327" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" fill="#67517E" text-anchor="middle">all ↔ all</text>
+<rect x="36" y="368" width="888" height="72" rx="14" fill="#FFFFFF" stroke="#E1E4E8" stroke-width="1.2"/>
+<rect x="50" y="379" width="177" height="50" rx="11" fill="#FCF2E4" stroke="#E4D3BA" stroke-width="1.2"/>
+<text x="138" y="411" font-family="JetBrains Mono, Consolas, monospace" font-size="17" font-weight="700" text-anchor="middle" fill="#8C5A1F">2379–2380 / TCP</text>
+<text x="242" y="397" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">embedded etcd：仅 Server ↔ Server</text>
+<text x="242" y="419" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">只有 embedded etcd HA 需要；经过 LB / NAT 会破坏 etcd 语义。</text>
+<rect x="778" y="390" width="130" height="28" rx="14" fill="#FCF2E4" stroke="#E4D3BA" stroke-width="1"/>
+<text x="843" y="409" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" fill="#8C5A1F" text-anchor="middle">server ↔ server</text>
+<rect x="36" y="450" width="888" height="72" rx="14" fill="#FFFFFF" stroke="#E1E4E8" stroke-width="1.2"/>
+<rect x="50" y="461" width="177" height="50" rx="11" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1.2"/>
+<text x="138" y="493" font-family="JetBrains Mono, Consolas, monospace" font-size="17" font-weight="700" text-anchor="middle" fill="#2F5D7C">5001 / TCP</text>
+<text x="242" y="479" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">Spegel 内嵌分布式镜像仓库：所有节点互访</text>
+<text x="242" y="501" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#5B6B79" text-anchor="start">仅在启用 Spegel 时用；未启用可以直接忽略这一行。</text>
+<rect x="778" y="472" width="130" height="28" rx="14" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1"/>
+<text x="843" y="491" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" fill="#2F5D7C" text-anchor="middle">all ↔ all</text>
+<rect x="36" y="550" width="888" height="47" rx="12" fill="#F5EFE4" stroke="#E1D8C6" stroke-width="1"/>
+<text x="54" y="571" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.5" font-weight="600" fill="#5E4A2D" text-anchor="start">按需：NodePort 30000–32767/TCP；默认 Traefik + ServiceLB 会占节点 80 / 443。</text>
+<text x="54" y="589" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.5" font-weight="400" fill="#7A6A54" text-anchor="start">只在本机 loopback 监听的 10248–10259 等端口不需要对外放行。</text>
+</svg>

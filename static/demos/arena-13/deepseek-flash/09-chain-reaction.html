@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连锁机关 · 自写物理引擎</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #071322; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #tip { position: fixed; right: 16px; bottom: 12px; color: #8fb7d9; font: 11px/1.5 ui-monospace, Consolas, monospace; letter-spacing: .08em; opacity: .7; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tip">按 R 重新开始 · 重力 / 刚体旋转 / 球体碰撞 / 铰链 / 绳索均为自写</div>
+<script>
+(function () {
+  "use strict";
+  var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W, H, DPR;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = innerWidth; H = innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  }
+  window.addEventListener("resize", resize); resize();
+  var VW = 1280, VH = 720;
+  var TAU = Math.PI * 2;
+  var G = 620;
+
+  // ==================== world ====================
+  var segs = [], balls = [], bars = [], flags = [], confetti = [];
+  var world = null, elapsed = 0, released = false, releaseTimer = 0, finished = false, finishTimer = 0;
+  var lampNames = ["起点", "之字坡", "多米诺", "单摆", "高处落物", "跷跷板", "旗门", "按钮"];
+  var lamps = [false, false, false, false, false, false, false, false];
+
+  function buildWorld() {
+    segs = []; balls = []; bars = []; flags = []; confetti = []; lamps = [false, false, false, false, false, false, false, false];
+    elapsed = 0; released = false; releaseTimer = 0; finished = false; finishTimer = 0;
+    // --- static ramps / platforms ---
+    function seg(ax, ay, bx, by, h) { segs.push({ ax: ax, ay: ay, bx: bx, by: by, fric: 0.12 }); }
+    seg(24, 78, 120, 104);             // start slope
+    seg(120, 104, 306, 170);           // zigzag 1 down-right
+    seg(346, 150, 346, 245);           // right backstop wall
+    seg(342, 230, 150, 285);           // zigzag 2 down-left
+    seg(90, 230, 90, 430);             // left backstop wall
+    seg(94, 312, 270, 378);            // zigzag 3 down-right
+    seg(240, 404, 826, 404);           // domino platform
+    seg(852, 336, 900, 336);           // high shelf for ball 2
+    seg(985, 615, 1160, 668);          // ramp to button
+    seg(1160, 668, 1240, 668);         // button platform
+    seg(1160, 668, 1240, 668);
+    // side walls to keep rolling objects in the playfield
+    seg(24, 70, 24, 700); seg(1256, 70, 1256, 700); seg(24, 700, 1256, 700);
+
+    // --- ball 1 on start slope ---
+    balls.push(makeBall(46, 68, 16, 1.2, "#ffb347", "ball1"));
+    // pin holding ball 1 until release
+    bars.push(makeBar(108, 102, 50, 8, -Math.PI / 2, 0, "pin", 0.0001));
+    // --- dominoes: 14 ---
+    for (var i = 0; i < 14; i++) {
+      bars.push(makeBar(430 + i * 30, 404, 60, 9, -Math.PI / 2, 0, "domino", 0.55));
+    }
+    // --- pendulum (rope + bob) ---
+    world.pend = { ax: 838, ay: 150, L: 210, th: 0, om: 0, r: 18, m: 1.6, hit: false, hitBall: false };
+    // --- ball 2 on high shelf ---
+    balls.push(makeBall(880, 318, 18, 2.0, "#7fdcff", "ball2"));
+    // --- seesaw ---
+    bars.push(makeBar(870, 565, 130, 14, 0, 0, "seesaw", 5)); // len here = half-length for seesaw
+    // --- flag gate hinged at top ---
+    bars.push(makeBar(1110, 588, 56, 8, Math.PI / 2, 0, "gate", 0.4));
+    world.gateBase = { x: 1110, y: 588 };
+  }
+  function makeBall(x, y, r, m, color, name) {
+    return { x: x, y: y, vx: 0, vy: 0, r: r, m: m, color: color, name: name, spin: 0, trail: [] };
+  }
+  function makeBar(px, py, len, w, ang, om, kind, m, extra) {
+    return { px: px, py: py, len: len, w: w, ang: ang, om: om, kind: kind, m: m, started: false, hitFlag: false, extra: extra };
+  }
+  world = { pend: null, gateBase: null };
+  buildWorld();
+
+  // ==================== geometry helpers ====================
+  function closestOnSeg(px, py, ax, ay, bx, by) {
+    var abx = bx - ax, aby = by - ay;
+    var L2 = abx * abx + aby * aby || 1;
+    var t = ((px - ax) * abx + (py - ay) * aby) / L2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return { x: ax + abx * t, y: ay + aby * t, t: t };
+  }
+
+  // bar geometry: center of rotation C, line endpoints A..B
+  function barLine(b) {
+    var c = Math.cos(b.ang), s = Math.sin(b.ang);
+    if (b.kind === "seesaw") {
+      return { C: { x: b.px, y: b.py }, A: { x: b.px - c * b.len, y: b.py - s * b.len }, B: { x: b.px + c * b.len, y: b.py + s * b.len } };
+    }
+    return { C: { x: b.px, y: b.py }, A: { x: b.px, y: b.py }, B: { x: b.px + c * b.len, y: b.py + s * b.len } };
+  }
+  function barInertia(b) {
+    if (b.kind === "seesaw") { var L = 2 * b.len; return b.m * L * L / 12; }
+    return b.m * b.len * b.len / 3;
+  }
+
+  // ==================== physics step ====================
+  function step(dt) {
+    if (!finished) elapsed += dt;
+    // release pin
+    if (!released) {
+      releaseTimer += dt;
+      var pin = bars.find(function (b) { return b.kind === "pin"; });
+      if (pin) {
+        if (releaseTimer < 1.0) { pin.ang = -Math.PI / 2; }
+        else if (pin.ang < 0) { pin.om = 8; }
+        if (releaseTimer > 1.4) released = true;
+      } else released = true;
+    }
+
+    // integrate balls
+    for (var i = 0; i < balls.length; i++) {
+      var b = balls[i];
+      b.vy += G * dt;
+      // air/wheel drag
+      b.vx *= Math.pow(0.985, dt * 60 * 0.05);
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      b.spin += (b.vx / b.r) * dt;
+      b.trail.push({ x: b.x, y: b.y }); if (b.trail.length > 14) b.trail.shift();
+    }
+
+    // integrate bars (hinged rigid bodies)
+    for (var j = 0; j < bars.length; j++) {
+      var bar = bars[j];
+      if (bar.kind === "pin") {
+        if (bar.om !== 0) {
+          bar.ang += bar.om * dt;
+          if (bar.ang >= 0) { bar.ang = 0; bar.om = 0; }
+        }
+        continue;
+      }
+      if (bar.kind === "domino") {
+        // gravity torque about the base: tau = m g (L/2) cos(ang), I = m L^2 / 3
+        var torque = bar.m * G * (bar.len / 2) * Math.cos(bar.ang);
+        var I = barInertia(bar);
+        if (Math.abs(bar.om) > 1e-6 || bar.started) {
+          bar.started = true;
+          bar.om += torque / I * dt;
+          bar.ang += bar.om * dt;
+          bar.om *= Math.pow(0.999, dt * 120);
+          // ground stop: lying flat to the right
+          if (bar.ang >= 0) { bar.ang = 0; bar.om = 0; }
+          if (bar.ang <= -Math.PI + 0.05) { bar.ang = -Math.PI + 0.05; bar.om = 0; }
+        }
+      } else if (bar.kind === "seesaw") {
+        bar.ang += bar.om * dt;
+        bar.om *= Math.pow(0.993, dt * 120);
+        if (bar.ang > 0.30) { bar.ang = 0.30; bar.om = 0; }
+        if (bar.ang < -0.30) { bar.ang = -0.30; bar.om = 0; }
+        if (Math.abs(bar.ang) > 0.07) lamps[5] = true;
+      } else if (bar.kind === "gate") {
+        // hanging down at +PI/2; gravity torque keeps it hanging until the ball swings it
+        var tg = bar.m * G * (bar.len / 2) * Math.cos(bar.ang);
+        var Ig = barInertia(bar);
+        bar.om += tg / Ig * dt * 0.25;
+        bar.om *= Math.pow(0.95, dt * 60);
+        bar.ang += bar.om * dt;
+        if (bar.ang > Math.PI / 2) { bar.ang = Math.PI / 2; bar.om = 0; }
+        if (bar.ang < -0.35) { bar.ang = -0.35; bar.om = 0; }
+        if (bar.ang < Math.PI / 2 - 0.32) lamps[6] = true;
+      }
+    }
+
+    // pendulum (rope + bob): th from downward vertical, positive right
+    var pd = world.pend;
+    if (pd) {
+      pd.om += -(G / pd.L) * Math.sin(pd.th) * dt;
+      pd.om *= Math.pow(0.9985, dt * 120);
+      pd.th += pd.om * dt;
+      var bx = pd.ax + pd.L * Math.sin(pd.th), by = pd.ay + pd.L * Math.cos(pd.th);
+      // domino tip collision -> pendulum
+      if (!pd.hit) {
+        for (var di = 0; di < bars.length; di++) {
+          var d = bars[di];
+          if (d.kind !== "domino") continue;
+          var tx = d.px + d.len * Math.cos(d.ang), ty = d.py + d.len * Math.sin(d.ang);
+          var ddx = tx - bx, ddy = ty - by;
+          if (ddx * ddx + ddy * ddy < (pd.r + 7) * (pd.r + 7) && d.om > 1.2) {
+            pd.hit = true; pd.om = Math.max(pd.om, 2.2); lamps[3] = true;
+            d.om *= 0.5;
+            break;
+          }
+        }
+      }
+      // pendulum bob vs balls
+      for (var bi = 0; bi < balls.length; bi++) {
+        var bb = balls[bi];
+        if (bb.name !== "ball2") continue;
+        var pdx = bb.x - bx, pdy = bb.y - by;
+        var dist = Math.sqrt(pdx * pdx + pdy * pdy);
+        if (dist < pd.r + bb.r + 1 && !pd.hitBall) {
+          pd.hitBall = true;
+          var nx = pdx / (dist || 1), ny = pdy / (dist || 1);
+          bb.vx += nx * 250 + 120; bb.vy += ny * 110 - 40;
+          pd.om *= 0.55;
+          lamps[3] = true;
+        }
+      }
+      if (pd.hit || pd.hitBall) lamps[3] = true;
+    }
+
+    // ball vs static segments
+    for (var k = 0; k < balls.length; k++) {
+      var ba = balls[k];
+      // ball-ball
+      for (var k2 = k + 1; k2 < balls.length; k2++) {
+        var bb2 = balls[k2];
+        var cdx = bb2.x - ba.x, cdy = bb2.y - ba.y;
+        var cd = Math.sqrt(cdx * cdx + cdy * cdy) + 1e-6;
+        var minD = ba.r + bb2.r;
+        if (cd < minD) {
+          var cnx = cdx / cd, cny = cdy / cd;
+          var overlap = minD - cd;
+          ba.x -= cnx * overlap * 0.5; ba.y -= cny * overlap * 0.5;
+          bb2.x += cnx * overlap * 0.5; bb2.y += cny * overlap * 0.5;
+          var rvx = bb2.vx - ba.vx, rvy = bb2.vy - ba.vy;
+          var vn = rvx * cnx + rvy * cny;
+          if (vn < 0) {
+            var jimp = -(1.35) * vn / (1 / ba.m + 1 / bb2.m);
+            ba.vx -= jimp / ba.m * cnx; ba.vy -= jimp / ba.m * cny;
+            bb2.vx += jimp / bb2.m * cnx; bb2.vy += jimp / bb2.m * cny;
+          }
+        }
+      }
+      for (var s = 0; s < segs.length; s++) {
+        var sg = segs[s];
+        var q = closestOnSeg(ba.x, ba.y, sg.ax, sg.ay, sg.bx, sg.by);
+        var ddx2 = ba.x - q.x, ddy2 = ba.y - q.y;
+        var dist2 = Math.sqrt(ddx2 * ddx2 + ddy2 * ddy2) + 1e-6;
+        if (dist2 < ba.r) {
+          var nx2 = ddx2 / dist2, ny2 = ddy2 / dist2;
+          ba.x += nx2 * (ba.r - dist2); ba.y += ny2 * (ba.r - dist2);
+          var vn2 = ba.vx * nx2 + ba.vy * ny2;
+          if (vn2 < 0) {
+            var e = 0.08;
+            // normal response
+            ba.vx -= (1 + e) * vn2 * nx2; ba.vy -= (1 + e) * vn2 * ny2;
+            // rolling friction: tangential damping
+            var tx = -ny2, ty = nx2;
+            var vt = ba.vx * tx + ba.vy * ty;
+            var fric = 0.0012;
+            ba.vx -= vt * fric * tx; ba.vy -= vt * fric * ty;
+          }
+        }
+      }
+    }
+
+    // ball vs hinged bars (dominoes, seesaw, gate)
+    for (var bi2 = 0; bi2 < balls.length; bi2++) {
+      var ball = balls[bi2];
+      for (var bj = 0; bj < bars.length; bj++) {
+        var br = bars[bj];
+        if (br.kind === "pin") {
+          // simple vertical stop colliding only while pin is up
+          if (br.ang < -0.9) {
+            var qp = closestOnSeg(ball.x, ball.y, br.px, br.py, br.px + Math.cos(br.ang) * br.len, br.py + Math.sin(br.ang) * br.len);
+            var dpx = ball.x - qp.x, dpy = ball.y - qp.y;
+            var dp = Math.sqrt(dpx * dpx + dpy * dpy) + 1e-6;
+            if (dp < ball.r + br.w / 2) {
+              var pnx = dpx / dp, pny = dpy / dp;
+              ball.x += pnx * (ball.r + br.w / 2 - dp); ball.y += pny * (ball.r + br.w / 2 - dp);
+              var pvn = ball.vx * pnx + ball.vy * pny;
+              if (pvn < 0) { ball.vx -= 1.05 * pvn * pnx; ball.vy -= 1.05 * pvn * pny; }
+            }
+          }
+          continue;
+        }
+        var gl = barLine(br);
+        var cq = closestOnSeg(ball.x, ball.y, gl.A.x, gl.A.y, gl.B.x, gl.B.y);
+        var cdx2 = ball.x - cq.x, cdy2 = ball.y - cq.y;
+        var cdist = Math.sqrt(cdx2 * cdx2 + cdy2 * cdy2) + 1e-6;
+        var surf = ball.r + br.w / 2;
+        if (cdist < surf) {
+          var cnx2 = cdx2 / cdist, cny2 = cdy2 / cdist;
+          var pen = surf - cdist;
+          // position correction (move ball mostly)
+          ball.x += cnx2 * pen; ball.y += cny2 * pen;
+          // relative velocity at contact
+          var rvx2 = cq.x - gl.C.x, rvy2 = cq.y - gl.C.y;
+          var vpx = -br.om * rvy2, vpy = br.om * rvx2;
+          var relx = ball.vx - vpx, rely = ball.vy - vpy;
+          var vn3 = relx * cnx2 + rely * cny2;
+          if (vn3 < 0) {
+            var rn = rvx2 * cny2 - rvy2 * cnx2; // cross(r, n)
+            var Ib = barInertia(br);
+            var invM = 1 / ball.m + (rn * rn) / Ib;
+            var J = -(1 + 0.18) * vn3 / invM;
+            ball.vx += J / ball.m * cnx2; ball.vy += J / ball.m * cny2;
+            br.om += (-J * rn) / Ib;
+            if (br.kind === "domino" && Math.abs(br.om) > 0.2) br.started = true;
+            // friction along surface
+            var tangx = -cny2, tangy = cnx2;
+            var vt2 = ball.vx * tangx + ball.vy * tangy;
+            ball.vx -= vt2 * 0.02 * tangx; ball.vy -= vt2 * 0.02 * tangy;
+          }
+        }
+      }
+    }
+
+    // domino -> domino chain trigger using tip-vs-neighbour collision
+    for (var di2 = 0; di2 < bars.length - 1; di2++) {
+      var d1 = bars[di2], d2 = bars[di2 + 1];
+      if (d1.kind !== "domino" || d2.kind !== "domino") continue;
+      if (!d1.started || d1.om <= 0.1) continue;
+      var tipx = d1.px + d1.len * Math.cos(d1.ang), tipy = d1.py + d1.len * Math.sin(d1.ang);
+      var qn = closestOnSeg(tipx, tipy, d2.px, d2.py, d2.px, d2.py - d2.len);
+      var dnx = tipx - qn.x, dny = tipy - qn.y;
+      var dn = Math.sqrt(dnx * dnx + dny * dny);
+      if (dn < d2.w / 2 + 4 && d2.om < 2.0 && d1.ang > -Math.PI / 2 + 0.22) {
+        d2.om = Math.max(2.6, d1.om * 0.95); d2.started = true;
+        d1.om *= 0.92;
+      }
+    }
+    // domino collision with ball 1: handled by ball-bar, but if ball rests against upright domino...
+    // lamps from positions
+    var b1 = balls.find(function (b) { return b.name === "ball1"; });
+    var b2 = balls.find(function (b) { return b.name === "ball2"; });
+    if (b1) {
+      if (b1.x > 100) lamps[0] = true;
+      if (b1.x > 300 && b1.y > 360) lamps[1] = true;
+    }
+    var firstD = bars.find(function (b) { return b.kind === "domino"; });
+    if (firstD && firstD.started && (firstD.ang > -1.35 || firstD.om < -0.05)) lamps[2] = true;
+    if (b2 && b2.y > 390) lamps[4] = true;
+    // button press: ball 2 in button zone
+    if (b2 && b2.x > 1172 && b2.x < 1244 && b2.y > 590 && b2.y < 692) {
+      if (!lamps[7]) {
+        lamps[7] = true; finished = true;
+        for (var cf = 0; cf < 90; cf++) {
+          confetti.push({ x: 1195 + (Math.random() - 0.5) * 120, y: 560, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 520 - 120, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 12, color: ["#ffd166", "#ff7a9a", "#7fdcff", "#9dffb0", "#f5f0e6"][(Math.random() * 5) | 0], w: 5 + Math.random() * 6, h: 4 + Math.random() * 5, life: 2 + Math.random() * 1.2, age: 0 });
+        }
+      }
+    }
+    if (finished) { finishTimer += dt; }
+    // confetti particles
+    for (var ci = confetti.length - 1; ci >= 0; ci--) {
+      var c = confetti[ci]; c.age += dt; if (c.age > c.life) { confetti.splice(ci, 1); continue; }
+      c.vy += 360 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.rot += c.vr * dt;
+    }
+    // auto restart after showing victory for a while
+    if (finished && finishTimer > 9) { buildWorld(); }
+  }
+
+  // ==================== drawing ====================
+  function draw() {
+    var scale = Math.min(W / VW, H / VH);
+    var ox = (W - VW * scale) / 2, oy = (H - VH * scale) / 2;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = "#071322"; ctx.fillRect(0, 0, W, H);
+    ctx.setTransform(DPR * scale, 0, 0, DPR * scale, DPR * ox, DPR * oy);
+    // blueprint background
+    var bg = ctx.createLinearGradient(0, 0, 0, VH);
+    bg.addColorStop(0, "#0c2238"); bg.addColorStop(0.6, "#0a1c30"); bg.addColorStop(1, "#06121f");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, VW, VH);
+    ctx.strokeStyle = "rgba(110,190,255,.07)"; ctx.lineWidth = 1;
+    for (var gx = 0; gx <= VW; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, VH); ctx.stroke(); }
+    for (var gy = 0; gy <= VH; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(VW, gy); ctx.stroke(); }
+    ctx.strokeStyle = "rgba(110,190,255,.14)"; ctx.setLineDash([4, 8]);
+    for (var gx2 = 0; gx2 <= VW; gx2 += 160) { ctx.beginPath(); ctx.moveTo(gx2, 0); ctx.lineTo(gx2, VH); ctx.stroke(); }
+    for (var gy2 = 0; gy2 <= VH; gy2 += 160) { ctx.beginPath(); ctx.moveTo(0, gy2); ctx.lineTo(VW, gy2); ctx.stroke(); }
+    ctx.setLineDash([]);
+
+    // ---- top rail with 8 lamps ----
+    ctx.fillStyle = "rgba(6,18,32,.75)";
+    ctx.strokeStyle = "rgba(255,209,102,.28)"; ctx.lineWidth = 2;
+    roundRect(36, 14, 1208, 66, 16); ctx.fill(); ctx.stroke();
+    ctx.textBaseline = "middle";
+    for (var li = 0; li < 8; li++) {
+      var lx = 76 + li * 144, ly = 34;
+      var on = lamps[li];
+      // wire between bulbs
+      if (li < 7) {
+        ctx.strokeStyle = "rgba(255,209,102,.25)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(lx + 14, ly); ctx.lineTo(lx + 144 - 14, ly); ctx.stroke();
+      }
+      // bulb
+      if (on) { ctx.shadowColor = "#ffd166"; ctx.shadowBlur = 18; }
+      var bulbG = ctx.createRadialGradient(lx - 4, ly - 4, 1, lx, ly, 13);
+      bulbG.addColorStop(0, on ? "#fff8dd" : "#3a5068"); bulbG.addColorStop(1, on ? "#ffb703" : "#1a2a3c");
+      ctx.fillStyle = bulbG;
+      ctx.beginPath(); ctx.arc(lx, ly, 12, 0, TAU); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = on ? "#ffe6a3" : "rgba(140,180,220,.3)"; ctx.lineWidth = 2; ctx.stroke();
+      // label
+      ctx.fillStyle = on ? "#ffe6a3" : "#6c8aa6";
+      ctx.font = "600 12px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(String(li + 1).padStart(2, "0"), lx + 20, ly - 5);
+      ctx.fillStyle = on ? "#f4f8ff" : "#7b97b2";
+      ctx.font = "12px \"Microsoft YaHei\", sans-serif";
+      ctx.fillText(lampNames[li], lx + 20, ly + 10);
+    }
+    // timer + title
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#8fb7d9"; ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.fillText("ELAPSED", 1222, 28);
+    ctx.fillStyle = "#e6f3ff"; ctx.font = "700 22px ui-monospace, Consolas, monospace";
+    ctx.fillText(elapsed.toFixed(2) + "s", 1222, 50);
+    ctx.fillStyle = "rgba(230,243,255,.35)"; ctx.font = "700 18px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "left"; ctx.fillText("CHAIN REACTION // 8-STAGE", 44, 704);
+
+    // ---- static supports + ramps ----
+    ctx.lineCap = "round";
+    for (var si = 0; si < segs.length; si++) {
+      var sg = segs[si];
+      // skip giant outer walls for visual subtlety
+      var outer = (sg.ax === sg.bx && (sg.ax === 24 || sg.ax === 1256)) || (sg.ay === 700);
+      if (outer) continue;
+      // support struts
+      if (sg.ay < 690 && Math.abs(sg.by - sg.ay) > 2 || true) {
+        ctx.strokeStyle = "rgba(120,160,200,.22)"; ctx.lineWidth = 2;
+        var midx = (sg.ax + sg.bx) / 2, midy = (sg.ay + sg.by) / 2;
+        ctx.beginPath(); ctx.moveTo(midx, midy); ctx.lineTo(midx, 700); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo((sg.ax + midx) / 2, (sg.ay + midy) / 2); ctx.lineTo(midx, 700); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo((sg.bx + midx) / 2, (sg.by + midy) / 2); ctx.lineTo(midx, 700); ctx.stroke();
+      }
+      // ramp body
+      ctx.strokeStyle = "#2a5578"; ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(sg.ax, sg.ay + 3); ctx.lineTo(sg.bx, sg.by + 3); ctx.stroke();
+      var rg = ctx.createLinearGradient(sg.ax, sg.ay, sg.bx, sg.by);
+      rg.addColorStop(0, "#e9c98a"); rg.addColorStop(0.5, "#c99a55"); rg.addColorStop(1, "#8a6432");
+      ctx.strokeStyle = rg; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(sg.ax, sg.ay); ctx.lineTo(sg.bx, sg.by); ctx.stroke();
+      // rivets
+      ctx.fillStyle = "rgba(255,240,200,.65)";
+      for (var rv = 0; rv <= 1.001; rv += 0.12) {
+        var rx = sg.ax + (sg.bx - sg.ax) * rv, ry = sg.ay + (sg.by - sg.ay) * rv;
+        ctx.beginPath(); ctx.arc(rx, ry, 1.6, 0, TAU); ctx.fill();
+      }
+    }
+
+    // ---- pendulum ----
+    var pd = world.pend;
+    if (pd) {
+      var bx = pd.ax + pd.L * Math.sin(pd.th), by = pd.ay + pd.L * Math.cos(pd.th);
+      // bracket
+      ctx.fillStyle = "#c99a55"; ctx.beginPath(); ctx.arc(pd.ax, pd.ay, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#0a1c30"; ctx.beginPath(); ctx.arc(pd.ax, pd.ay, 3.5, 0, TAU); ctx.fill();
+      // rope
+      ctx.strokeStyle = "#e8d8b0"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(pd.ax, pd.ay); ctx.lineTo(bx, by); ctx.stroke();
+      // bob
+      var bgp = ctx.createRadialGradient(bx - 6, by - 7, 2, bx, by, pd.r);
+      bgp.addColorStop(0, "#fff3cd"); bgp.addColorStop(0.5, "#d9a441"); bgp.addColorStop(1, "#6e4a16");
+      ctx.fillStyle = bgp; ctx.shadowColor = "rgba(255,200,90,.5)"; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(bx, by, pd.r, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,240,200,.65)"; ctx.lineWidth = 2; ctx.stroke();
+    }
+
+    // ---- bars: dominoes, seesaw, gate, pin ----
+    for (var bi = 0; bi < bars.length; bi++) {
+      var b = bars[bi];
+      var gl = barLine(b);
+      ctx.save();
+      if (b.kind === "domino") {
+        ctx.translate(b.px, b.py); ctx.rotate(b.ang);
+        var dg = ctx.createLinearGradient(0, 0, b.len, 0);
+        dg.addColorStop(0, "#8a6432"); dg.addColorStop(0.45, "#e9c98a"); dg.addColorStop(1, "#c99a55");
+        ctx.fillStyle = dg;
+        roundRect(-4, -b.w / 2, b.len + 6, b.w, 3); ctx.fill();
+        ctx.strokeStyle = "rgba(40,25,8,.7)"; ctx.lineWidth = 1.4; ctx.stroke();
+        // hinge pin
+        ctx.fillStyle = "#0a1c30"; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = "rgba(255,245,220,.7)"; ctx.beginPath(); ctx.arc(b.len - 6, 0, 1.6, 0, TAU); ctx.fill();
+      } else if (b.kind === "seesaw") {
+        // fulcrum
+        ctx.fillStyle = "#c99a55";
+        ctx.beginPath(); ctx.moveTo(b.px - 22, b.py + 12); ctx.lineTo(b.px + 22, b.py + 12); ctx.lineTo(b.px, b.py - 8); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(40,25,8,.6)"; ctx.lineWidth = 1.5; ctx.stroke();
+        // plank
+        ctx.translate(b.px, b.py); ctx.rotate(b.ang);
+        var pg = ctx.createLinearGradient(-b.len, 0, b.len, 0);
+        pg.addColorStop(0, "#7a5a2e"); pg.addColorStop(0.3, "#e9c98a"); pg.addColorStop(0.7, "#c99a55"); pg.addColorStop(1, "#7a5a2e");
+        ctx.fillStyle = pg;
+        roundRect(-b.len, -b.w / 2, b.len * 2, b.w, 5); ctx.fill();
+        ctx.strokeStyle = "rgba(40,25,8,.7)"; ctx.lineWidth = 1.5; ctx.stroke();
+        // pivot pin
+        ctx.fillStyle = "#0a1c30"; ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = "#e8d8b0"; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, TAU); ctx.fill();
+        // end markers
+        ctx.fillStyle = "rgba(255,240,200,.7)";
+        ctx.beginPath(); ctx.arc(-b.len + 8, 0, 2.2, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.len - 8, 0, 2.2, 0, TAU); ctx.fill();
+      } else if (b.kind === "gate") {
+        // bracket at top
+        ctx.fillStyle = "#c99a55"; ctx.beginPath(); ctx.arc(b.px, b.py, 7, 0, TAU); ctx.fill();
+        ctx.translate(b.px, b.py); ctx.rotate(b.ang);
+        ctx.strokeStyle = "#e9c98a"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(b.len, 0); ctx.stroke();
+        // flag cloth
+        ctx.fillStyle = "rgba(255,122,154,.85)";
+        ctx.beginPath(); ctx.moveTo(b.len, 0); ctx.lineTo(b.len + 26, 10); ctx.lineTo(b.len, 20); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#0a1c30"; ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU); ctx.fill();
+      } else if (b.kind === "pin") {
+        ctx.translate(b.px, b.py); ctx.rotate(b.ang);
+        ctx.strokeStyle = "#c99a55"; ctx.lineWidth = 6; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(b.len, 0); ctx.stroke();
+        ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(b.len, 0, 7, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // shelf for ball 2 bracket
+    ctx.fillStyle = "rgba(130,170,210,.3)";
+    ctx.fillRect(852, 336, 4, 120);
+
+    // ---- balls ----
+    for (var bi2 = 0; bi2 < balls.length; bi2++) {
+      var ball = balls[bi2];
+      // trail
+      for (var ti = 0; ti < ball.trail.length; ti++) {
+        var tr = ball.trail[ti];
+        ctx.fillStyle = "rgba(255,255,255," + (ti / ball.trail.length * 0.12) + ")";
+        ctx.beginPath(); ctx.arc(tr.x, tr.y, ball.r * (0.4 + ti / ball.trail.length * 0.5), 0, TAU); ctx.fill();
+      }
+      var bgr = ctx.createRadialGradient(ball.x - ball.r * 0.35, ball.y - ball.r * 0.4, 1, ball.x, ball.y, ball.r);
+      bgr.addColorStop(0, "#ffffff"); bgr.addColorStop(0.35, ball.color); bgr.addColorStop(1, "rgba(20,30,50,.9)");
+      ctx.fillStyle = bgr; ctx.shadowColor = ball.color; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 1.5; ctx.stroke();
+      // spin mark
+      ctx.save(); ctx.translate(ball.x, ball.y); ctx.rotate(ball.spin);
+      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, ball.r * 0.55, 0, Math.PI * 0.9); ctx.stroke();
+      ctx.restore();
+    }
+
+    // ---- button on platform ----
+    var pressed = lamps[7];
+    ctx.fillStyle = "#2a5578";
+    roundRect(1180, 654, 36, 14, 4); ctx.fill();
+    var btnY = 648 + (pressed ? 8 : 0);
+    var btg = ctx.createRadialGradient(1195, btnY, 2, 1198, btnY + 3, 18);
+    btg.addColorStop(0, pressed ? "#ffe6a3" : "#ffb3b3"); btg.addColorStop(1, pressed ? "#ff8b1a" : "#c0392b");
+    ctx.fillStyle = btg; ctx.shadowColor = pressed ? "#ffb703" : "rgba(0,0,0,.4)"; ctx.shadowBlur = pressed ? 22 : 6;
+    ctx.beginPath(); ctx.ellipse(1198, btnY, 18, 10, 0, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(30,20,10,.5)"; ctx.lineWidth = 2; ctx.stroke();
+
+    // ---- "完成!" sign ----
+    ctx.save();
+    ctx.translate(1110, 570);
+    var done = lamps[7];
+    if (done) {
+      ctx.shadowColor = "#ffd166"; ctx.shadowBlur = 30;
+      ctx.fillStyle = "#1a0f04";
+      roundRect(-72, -34, 144, 62, 12); ctx.fill();
+      ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = "#ffe6a3"; ctx.font = "800 34px \"Microsoft YaHei\", sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("完成!", 0, -4);
+    } else {
+      ctx.fillStyle = "rgba(10,20,34,.7)";
+      roundRect(-72, -34, 144, 62, 12); ctx.fill();
+      ctx.strokeStyle = "rgba(255,209,102,.25)"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = "rgba(255,209,102,.25)"; ctx.font = "800 34px \"Microsoft YaHei\", sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("完成!", 0, -4);
+    }
+    ctx.restore();
+    // sign support strut
+    ctx.strokeStyle = "rgba(201,154,85,.7)"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(1110, 602); ctx.lineTo(1110, 660); ctx.stroke();
+
+    // ---- confetti ----
+    for (var ci = 0; ci < confetti.length; ci++) {
+      var c = confetti[ci];
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+      ctx.globalAlpha = Math.max(0, 1 - c.age / c.life);
+      ctx.fillStyle = c.color; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+      ctx.restore();
+    }
+    // title / hint near start
+    ctx.fillStyle = "rgba(230,243,255,.55)"; ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillText("release pin @ 1.0s", 30, 92);
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); return; }
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+  }
+
+  // expose debug state for tests
+  window.__chain = { getState: function () { return { lamps: lamps.slice(), elapsed: elapsed, finished: finished, released: released, balls: balls.map(function (b) { return { n: b.name, x: Math.round(b.x), y: Math.round(b.y), vx: Math.round(b.vx), vy: Math.round(b.vy) }; }), pend: world.pend ? { th: world.pend.th, om: world.pend.om } : null, bars: bars.map(function (b) { return { k: b.kind, a: b.ang, w: b.om }; }) }; } };
+
+  window.addEventListener("keydown", function (e) { if (e.key === "r" || e.key === "R") buildWorld(); });
+
+  // fixed-step loop
+  var last = performance.now(), acc = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min((now - last) / 1000, 0.05); last = now;
+    acc += dt;
+    var steps = 0;
+    while (acc >= 1 / 120 && steps < 8) { step(1 / 120); acc -= 1 / 120; steps++; }
+    draw();
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小满 OS · 迷你桌面系统</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; background: #0b1220; }
+  #screen { position: fixed; inset: 0; overflow: hidden; user-select: none; }
+  .wall { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* boot */
+  #boot { position: absolute; inset: 0; z-index: 9000; background: radial-gradient(circle at 50% 40%, #1b2f55, #081120 70%); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #eaf4ff; transition: opacity .6s ease; }
+  #boot.off { opacity: 0; pointer-events: none; }
+  #boot .bmark { width: 76px; height: 76px; border-radius: 22px; background: linear-gradient(135deg, #58d5ff, #7a7bff 55%, #ff9ad5); display: grid; place-items: center; font: 800 34px/1 Georgia, serif; color: #fff; box-shadow: 0 0 60px rgba(110,160,255,.5); }
+  #boot h1 { margin: 22px 0 6px; font-size: 24px; letter-spacing: .18em; font-weight: 600; }
+  #boot p { margin: 0; font-size: 12px; color: #8fb1d9; letter-spacing: .22em; }
+  #boot .track { margin-top: 34px; width: 220px; height: 3px; background: rgba(255,255,255,.12); border-radius: 99px; overflow: hidden; }
+  #boot .track i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #58d5ff, #b794ff); border-radius: 99px; transition: width .2s; }
+  #boot .dots { margin-top: 14px; font-size: 11px; color: #6b8bb5; font-family: ui-monospace, Consolas, monospace; }
+  /* desktop */
+  #desktop { position: absolute; inset: 0 0 46px 0; }
+  .icons { position: absolute; left: 18px; top: 18px; display: grid; gap: 4px; }
+  .icon { width: 92px; padding: 10px 6px 8px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #fff; cursor: pointer; text-align: center; transition: background .15s; }
+  .icon:hover { background: rgba(255,255,255,.14); }
+  .icon .glyph { width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; font-size: 25px; box-shadow: 0 8px 18px rgba(0,0,0,.28); }
+  .icon span { font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  .g-calc { background: linear-gradient(140deg, #58d5ff, #3d7bff); }
+  .g-note { background: linear-gradient(140deg, #ffd166, #ff9a3c); }
+  .g-paint { background: linear-gradient(140deg, #ff8fb8, #ff5d8f); }
+  .g-files { background: linear-gradient(140deg, #ffe066, #ffb703); }
+  .g-viewer { background: linear-gradient(140deg, #8ee3a5, #2fb36f); }
+  .g-term { background: linear-gradient(140deg, #3a4664, #141a2c); }
+  /* taskbar */
+  #taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: rgba(10,18,34,.82); backdrop-filter: blur(14px); border-top: 1px solid rgba(255,255,255,.1); display: flex; align-items: center; padding: 0 10px; gap: 8px; z-index: 8000; color: #fff; }
+  #startBtn { height: 32px; padding: 0 14px; border-radius: 8px; border: 0; cursor: pointer; background: linear-gradient(135deg, #58d5ff, #7a7bff); color: #fff; font: 600 13px/1 system-ui, sans-serif; display: flex; align-items: center; gap: 7px; }
+  #startBtn:hover { filter: brightness(1.1); }
+  #tasks { flex: 1; display: flex; gap: 6px; overflow: hidden; }
+  .task { height: 30px; padding: 0 12px; border-radius: 7px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.08); color: #dfe9f7; font-size: 12px; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; max-width: 150px; overflow: hidden; }
+  .task.active { background: rgba(88,213,255,.22); border-color: rgba(88,213,255,.5); color: #fff; }
+  #clock { font: 12px/1 ui-monospace, Consolas, monospace; color: #d6e4f5; padding: 0 10px; text-align: right; }
+  #clock b { display: block; font-size: 13px; font-weight: 600; }
+  #clock span { font-size: 10.5px; color: #8fb1d9; }
+  #startMenu { position: absolute; left: 10px; bottom: 54px; width: 220px; background: rgba(14,24,44,.95); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 10px; z-index: 8100; display: none; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  #startMenu.on { display: block; }
+  #startMenu button { width: 100%; text-align: left; background: transparent; border: 0; color: #e3edf9; padding: 8px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; display: flex; gap: 8px; }
+  #startMenu button:hover { background: rgba(255,255,255,.1); }
+  /* windows */
+  .win { position: absolute; min-width: 260px; background: #f7f9fc; color: #17202e; border-radius: 14px; box-shadow: 0 22px 60px rgba(0,0,0,.38), 0 0 0 1px rgba(255,255,255,.15); display: flex; flex-direction: column; overflow: hidden; animation: winIn .22s ease; }
+  @keyframes winIn { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+  .win.min { display: none; }
+  .win.max { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; }
+  .titlebar { height: 38px; flex: none; background: linear-gradient(180deg, #ffffff, #eef2f8); border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; padding: 0 6px 0 12px; gap: 8px; cursor: move; }
+  .titlebar .tname { flex: 1; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; overflow: hidden; white-space: nowrap; }
+  .titlebar .tname i { width: 18px; height: 18px; border-radius: 5px; display: inline-grid; place-items: center; font-size: 11px; font-style: normal; color: #fff; }
+  .wbtn { width: 26px; height: 24px; border: 0; background: transparent; border-radius: 6px; cursor: pointer; font-size: 13px; color: #4c5b70; display: grid; place-items: center; }
+  .wbtn:hover { background: rgba(20,30,50,.08); }
+  .wbtn.close:hover { background: #e5484d; color: #fff; }
+  .win-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  /* calculator */
+  .calc { width: 280px; }
+  .calc .disp { padding: 16px 16px 10px; text-align: right; background: #fff; border-bottom: 1px solid #e9eef5; }
+  .calc .disp small { display: block; height: 16px; font-size: 12px; color: #8a97a8; font-family: ui-monospace, Consolas, monospace; }
+  .calc .disp b { display: block; font: 600 32px/1.15 ui-monospace, Consolas, monospace; word-break: break-all; }
+  .calc .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; background: #eef2f8; }
+  .calc button { height: 42px; border-radius: 10px; border: 1px solid rgba(20,30,50,.06); background: #fff; font: 600 16px/1 ui-monospace, Consolas, monospace; color: #1c2a3f; cursor: pointer; transition: all .1s; }
+  .calc button:hover { background: #f0f5ff; }
+  .calc button.press { background: #2563eb; color: #fff; transform: scale(.96); }
+  .calc button.op { background: #e8efff; color: #2563eb; }
+  .calc button.eq { background: linear-gradient(135deg, #58d5ff, #2563eb); color: #fff; grid-row: span 2; height: auto; }
+  .calc button.wide { grid-column: span 2; }
+  /* notepad */
+  .note { width: 430px; height: 340px; }
+  .note-tools { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid #e6ebf2; background: #f3f6fa; font-size: 12px; color: #6b7a90; }
+  .note-tools .btn { border: 1px solid #d5deea; background: #fff; border-radius: 7px; height: 24px; padding: 0 10px; font-size: 12px; cursor: pointer; color: #2b3a52; }
+  .note-tools .btn:hover { background: #eef5ff; }
+  .note textarea { flex: 1; border: 0; outline: 0; resize: none; padding: 14px 16px; font: 14px/1.75 "PingFang SC", "Microsoft YaHei", sans-serif; color: #1d2838; background: #fffdf7; }
+  .note .status { height: 24px; line-height: 24px; font-size: 11px; color: #8592a6; padding: 0 12px; background: #f3f6fa; border-top: 1px solid #e6ebf2; }
+  .note .status.ok { color: #1a8f55; }
+  /* paint */
+  .paint { width: 480px; }
+  .paint-tools { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f3f6fa; border-bottom: 1px solid #e6ebf2; font-size: 12px; color: #5d6c82; }
+  .swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); cursor: pointer; }
+  .swatch.on { box-shadow: 0 0 0 2px #2563eb; }
+  .paint-tools button { border: 1px solid #d5deea; background: #fff; border-radius: 7px; height: 26px; padding: 0 10px; font-size: 12px; cursor: pointer; color: #2b3a52; }
+  .paint-tools button:hover { background: #eef5ff; }
+  .paint canvas { display: block; background: #ffffff; cursor: crosshair; margin: 0 auto; }
+  /* file manager */
+  .fm { width: 520px; height: 360px; }
+  .fm-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid #e6ebf2; background: #f3f6fa; font-size: 12px; }
+  .fm-bar .path { flex: 1; background: #fff; border: 1px solid #d8e0ec; border-radius: 7px; padding: 4px 10px; font-family: ui-monospace, Consolas, monospace; color: #3a4a60; }
+  .fm-bar button { border: 1px solid #d5deea; background: #fff; border-radius: 7px; height: 26px; padding: 0 10px; cursor: pointer; font-size: 12px; }
+  .fm-list { flex: 1; overflow: auto; padding: 8px; background: #fff; }
+  .fm-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; color: #22314a; }
+  .fm-item:hover { background: #eef5ff; }
+  .fm-item.sel { background: #dbeaff; }
+  .fm-item .fi { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 14px; flex: none; }
+  .fm-item .meta { margin-left: auto; font-size: 11px; color: #8b98aa; font-family: ui-monospace, Consolas, monospace; }
+  .fi.txt { background: #fff3d6; } .fi.img { background: #dcf7e6; } .fi.dir { background: #e1ecff; }
+  .fm-foot { height: 24px; line-height: 24px; padding: 0 10px; font-size: 11px; color: #8592a6; background: #f3f6fa; border-top: 1px solid #e6ebf2; }
+  /* image viewer */
+  .viewer { width: 420px; }
+  .viewer .canvas-wrap { flex: 1; background: repeating-conic-gradient(#e9edf3 0 25%, #f7f9fc 0 50%) 0 0 / 20px 20px; display: grid; place-items: center; padding: 16px; }
+  .viewer img { max-width: 100%; max-height: 280px; border-radius: 8px; box-shadow: 0 10px 24px rgba(20,30,50,.18); background: #fff; }
+  .viewer .meta { height: 26px; line-height: 26px; padding: 0 12px; font-size: 11px; color: #8592a6; background: #f3f6fa; border-top: 1px solid #e6ebf2; font-family: ui-monospace, Consolas, monospace; }
+  /* terminal */
+  .term { width: 560px; height: 360px; background: #0c1322; color: #cfe3ff; }
+  .term .titlebar { background: #131c30; border-bottom-color: #1e2a44; color: #cfe3ff; }
+  .term .titlebar .wbtn { color: #9fb6d6; }
+  .term .titlebar .wbtn:hover { background: rgba(255,255,255,.1); }
+  .term .term-body { flex: 1; overflow-y: auto; padding: 10px 14px 14px; font: 12.5px/1.65 ui-monospace, Consolas, "Courier New", monospace; white-space: pre-wrap; word-break: break-all; }
+  .term .term-body .cmd { color: #fff; }
+  .term .term-body .prompt { color: #6ee7a8; }
+  .term .term-body .dir { color: #7cc4ff; }
+  .term .term-body .err { color: #ff8a9a; }
+  .term .term-input { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 14px 12px; border-top: 1px solid #1a2540; }
+  .term .term-input span { color: #6ee7a8; font: 12.5px ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .term .term-input input { flex: 1; background: transparent; border: 0; outline: 0; color: #eaf3ff; font: 12.5px ui-monospace, Consolas, monospace; caret-color: #6ee7a8; }
+  /* fake cursor */
+  #cursor { position: fixed; left: 0; top: 0; z-index: 9500; pointer-events: none; width: 22px; height: 22px; transform-origin: 2px 2px; transition: transform .08s; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+  #cursor.down { transform: scale(.88); }
+  #ripple { position: fixed; z-index: 9400; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(88,213,255,.9); pointer-events: none; opacity: 0; }
+  #ripple.go { animation: rip .45s ease-out forwards; }
+  @keyframes rip { 0% { opacity: .9; transform: scale(.2); } 100% { opacity: 0; transform: scale(1.8); } }
+  #demoBadge { position: absolute; right: 16px; top: 14px; background: rgba(8,16,30,.72); backdrop-filter: blur(10px); color: #cfe3ff; font-size: 12px; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.12); display: flex; align-items: center; gap: 8px; z-index: 50; }
+  #demoBadge i { width: 8px; height: 8px; border-radius: 50%; background: #6ee7a8; box-shadow: 0 0 10px #6ee7a8; animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .toast { position: absolute; left: 50%; bottom: 62px; transform: translateX(-50%) translateY(10px); background: rgba(14,24,44,.94); color: #eaf4ff; font-size: 13px; padding: 10px 20px; border-radius: 999px; border: 1px solid rgba(255,255,255,.15); z-index: 8600; opacity: 0; transition: all .3s; pointer-events: none; white-space: nowrap; }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div id="screen">
+  <svg class="wall" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1b3d"/><stop offset=".45" stop-color="#3a3f7d"/><stop offset=".72" stop-color="#c06a8a"/><stop offset="1" stop-color="#ffc58a"/></linearGradient>
+      <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b4a8a"/><stop offset="1" stop-color="#1d2248"/></linearGradient>
+      <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34326b"/><stop offset="1" stop-color="#131733"/></linearGradient>
+      <linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#211f49"/><stop offset="1" stop-color="#0a0d22"/></linearGradient>
+    </defs>
+    <rect width="1280" height="720" fill="url(#sky)"/>
+    <circle cx="880" cy="250" r="74" fill="#ffe6b8" opacity=".9"/>
+    <circle cx="880" cy="250" r="132" fill="#ffcf96" opacity=".22"/>
+    <g fill="#fff" opacity=".8"><circle cx="180" cy="120" r="1.6"/><circle cx="300" cy="70" r="1.2"/><circle cx="420" cy="150" r="1.8"/><circle cx="620" cy="80" r="1.2"/><circle cx="1050" cy="100" r="1.6"/><circle cx="1140" cy="180" r="1.2"/><circle cx="740" cy="40" r="1.4"/></g>
+    <path d="M0 470 L140 360 L250 430 L390 310 L520 420 L650 330 L780 450 L920 360 L1060 440 L1180 380 L1280 450 L1280 720 L0 720 Z" fill="url(#m1)" opacity=".95"/>
+    <path d="M0 540 L170 430 L320 520 L470 410 L620 530 L790 440 L960 540 L1120 460 L1280 540 L1280 720 L0 720 Z" fill="url(#m2)"/>
+    <path d="M0 640 L220 540 L420 620 L660 530 L860 630 L1080 560 L1280 640 L1280 720 L0 720 Z" fill="url(#m3)"/>
+    <path d="M0 688 Q320 660 640 686 T1280 684 L1280 720 L0 720 Z" fill="#070b1e"/>
+  </svg>
+  <div id="desktop">
+    <div class="icons" id="icons"></div>
+    <div id="demoBadge"><i></i><span id="demoText">自动演示中</span></div>
+    <div id="startMenu"></div>
+    <div class="toast" id="toast"></div>
+    <div id="windows"></div>
+  </div>
+  <div id="taskbar">
+    <button id="startBtn"><span style="font-size:15px">❖</span> 小满</button>
+    <div id="tasks"></div>
+    <div id="clock"><b>--:--</b><span>----</span></div>
+  </div>
+  <div id="boot">
+    <div class="bmark">满</div>
+    <h1>小满 OS</h1>
+    <p>XIAOMAN DESKTOP · v1.0</p>
+    <div class="track"><i id="bootBar"></i></div>
+    <div class="dots" id="bootDots">正在启动…</div>
+  </div>
+  <svg id="cursor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M3 2 L3 19 L8 14.5 L11.5 22 L14.5 20.5 L11 13.5 L18 13.5 Z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <div id="ripple"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var sleep = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
+
+  // ==================== virtual filesystem ====================
+  var FS = {};
+  function fsReset() {
+    FS = {
+      "/系统说明.txt": { type: "text", text: "欢迎使用小满 OS！\n\n这是一个纯前端迷你桌面系统，所有应用共用同一个虚拟文件系统。\n- 双击桌面图标打开应用\n- 窗口可拖动、最小化、最大化\n- 自动演示会依次完成：计算 1234 × 5678、写日记并保存、画画并保存、在文件管理器里打开、在终端里执行 ls / cat / date\n" },
+      "/文档": { type: "dir" },
+      "/图片": { type: "dir" }
+    };
+  }
+  fsReset();
+  function normPath(p) {
+    p = String(p || "").trim().replace(/\\/g, "/");
+    if (!p.startsWith("/")) p = "/" + p;
+    var parts = [];
+    p.split("/").forEach(function (x) { if (!x || x === ".") return; if (x === "..") parts.pop(); else parts.push(x); });
+    return "/" + parts.join("/");
+  }
+  function fsList(dir) {
+    dir = normPath(dir || "/");
+    var prefix = dir === "/" ? "/" : dir + "/";
+    var out = [];
+    Object.keys(FS).forEach(function (k) {
+      if (!k.startsWith(prefix)) return;
+      var rest = k.slice(prefix.length);
+      if (rest.indexOf("/") >= 0) return;
+      out.push({ name: rest, path: k, entry: FS[k] });
+    });
+    out.sort(function (a, b) { if ((a.entry.type === "dir") !== (b.entry.type === "dir")) return a.entry.type === "dir" ? -1 : 1; return a.name.localeCompare(b.name, "zh"); });
+    return out;
+  }
+  function fsWrite(path, type, content) {
+    path = normPath(path);
+    // ensure parent dirs exist
+    var parts = path.split("/").filter(Boolean); parts.pop();
+    var cur = "";
+    parts.forEach(function (p) { cur += "/" + p; if (!FS[cur]) FS[cur] = { type: "dir" }; });
+    FS[path] = { type: type, text: type === "text" ? content : undefined, data: type === "image" ? content : undefined };
+    return path;
+  }
+  function fsRead(path) { return FS[normPath(path)] || null; }
+
+  // ==================== apps metadata ====================
+  var APPS = {
+    calc: { name: "计算器", glyph: "计算", cls: "g-calc", icon: "∑" },
+    note: { name: "记事本", glyph: "笔记", cls: "g-note", icon: "✎" },
+    paint: { name: "画板", glyph: "画板", cls: "g-paint", icon: "✐" },
+    files: { name: "文件管理器", glyph: "文件", cls: "g-files", icon: "▤" },
+    viewer: { name: "图片查看器", glyph: "看图", cls: "g-viewer", icon: "◫" },
+    term: { name: "终端", glyph: "终端", cls: "g-term", icon: ">_" }
+  };
+  // desktop icons
+  var iconsEl = $("#icons");
+  Object.keys(APPS).forEach(function (k) {
+    var a = APPS[k];
+    var d = document.createElement("div");
+    d.className = "icon"; d.dataset.app = k;
+    d.innerHTML = "<div class=\"glyph " + a.cls + "\">" + a.icon + "</div><span>" + a.name + "</span>";
+    d.addEventListener("dblclick", function () { openApp(k); });
+    iconsEl.appendChild(d);
+  });
+  // start menu
+  var startMenu = $("#startMenu");
+  Object.keys(APPS).forEach(function (k) {
+    var b = document.createElement("button");
+    b.innerHTML = "<span>" + APPS[k].icon + "</span>" + APPS[k].name;
+    b.addEventListener("click", function () { openApp(k); startMenu.classList.remove("on"); });
+    startMenu.appendChild(b);
+  });
+  $("#startBtn").addEventListener("click", function (e) { e.stopPropagation(); startMenu.classList.toggle("on"); });
+  document.addEventListener("click", function () { startMenu.classList.remove("on"); });
+
+  // ==================== clock ====================
+  function dateStr(d) {
+    var w = ["日", "一", "二", "三", "四", "五", "六"][d.getDay()];
+    return d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日 星期" + w;
+  }
+  function timeStr(d) { return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function tickClock() {
+    var d = new Date();
+    $("#clock").innerHTML = "<b>" + timeStr(d) + "</b><span>" + (d.getMonth() + 1) + "/" + d.getDate() + " 周" + ["日", "一", "二", "三", "四", "五", "六"][d.getDay()] + "</span>";
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
+  // ==================== window manager ====================
+  var wins = {}; var zTop = 100;
+  var tasksEl = $("#tasks"), windowsEl = $("#windows"), deskEl = $("#desktop");
+  function createWindow(opts) {
+    var id = opts.app;
+    if (wins[id]) { restoreWin(id); focusWin(id); if (opts.onReopen) opts.onReopen(wins[id]); return wins[id]; }
+    var el = document.createElement("div");
+    el.className = "win " + (opts.cls || "");
+    el.style.width = (opts.w || 360) + "px";
+    if (opts.h) el.style.height = opts.h + "px";
+    var dw = deskEl.clientWidth, dh = deskEl.clientHeight;
+    var ww = Math.min(opts.w || 360, dw - 20);
+    var x = opts.x !== undefined ? opts.x : Math.max(10, Math.round((dw - ww) / 2 + (Object.keys(wins).length % 4) * 26));
+    var y = opts.y !== undefined ? opts.y : Math.max(10, Math.round((dh - (opts.h || 320)) / 2 + (Object.keys(wins).length % 4) * 22));
+    el.style.left = Math.max(4, Math.min(dw - 120, x)) + "px";
+    el.style.top = Math.max(4, Math.min(dh - 80, y)) + "px";
+    var a = APPS[id];
+    el.innerHTML = "<div class=\"titlebar\"><div class=\"tname\"><i class=\"" + a.cls + "\">" + a.icon + "</i><span>" + opts.title + "</span></div><button class=\"wbtn min\" title=\"最小化\">—</button><button class=\"wbtn maxi\" title=\"最大化\">▢</button><button class=\"wbtn close\" title=\"关闭\">✕</button></div><div class=\"win-body\"></div>";
+    windowsEl.appendChild(el);
+    var w = { id: id, el: el, body: $(".win-body", el), minimized: false, maximized: false };
+    wins[id] = w;
+    $(".wbtn.min", el).addEventListener("click", function (e) { e.stopPropagation(); minimizeWin(id); });
+    $(".wbtn.maxi", el).addEventListener("click", function (e) { e.stopPropagation(); toggleMax(id); });
+    $(".wbtn.close", el).addEventListener("click", function (e) { e.stopPropagation(); closeWin(id); });
+    el.addEventListener("mousedown", function () { focusWin(id); });
+    // drag
+    var tb = $(".titlebar", el); var drag = null;
+    tb.addEventListener("mousedown", function (e) {
+      if (e.target.closest(".wbtn")) return;
+      drag = { sx: e.clientX, sy: e.clientY, ox: parseFloat(el.style.left), oy: parseFloat(el.style.top) };
+      e.preventDefault();
+    });
+    window.addEventListener("mousemove", function (e) {
+      if (!drag) return;
+      el.style.left = Math.max(0, Math.min(deskEl.clientWidth - 60, drag.ox + e.clientX - drag.sx)) + "px";
+      el.style.top = Math.max(0, Math.min(deskEl.clientHeight - 40, drag.oy + e.clientY - drag.sy)) + "px";
+    });
+    window.addEventListener("mouseup", function () { drag = null; });
+    // taskbar button
+    var t = document.createElement("div"); t.className = "task"; t.dataset.app = id;
+    t.innerHTML = "<span>" + a.icon + "</span>" + opts.title;
+    t.addEventListener("click", function () { if (w.minimized) restoreWin(id); else if (isTop(id)) minimizeWin(id); else focusWin(id); });
+    tasksEl.appendChild(t); w.task = t;
+    w.setTitle = function (title) { var lb = $(".tname span", el); if (lb) lb.textContent = title; if (w.task) w.task.innerHTML = "<span>" + a.icon + "</span>" + title; };
+    focusWin(id);
+    return w;
+  }
+  function focusWin(id) {
+    var w = wins[id]; if (!w) return;
+    w.el.style.zIndex = ++zTop;
+    $$(".task", tasksEl).forEach(function (t) { t.classList.toggle("active", t.dataset.app === id); });
+  }
+  function isTop(id) { var w = wins[id]; if (!w) return false; return parseInt(w.el.style.zIndex || 0, 10) === zTop; }
+  function minimizeWin(id) { var w = wins[id]; if (!w) return; w.minimized = true; w.el.classList.add("min"); w.task.classList.remove("active"); }
+  function restoreWin(id) { var w = wins[id]; if (!w) return; w.minimized = false; w.el.classList.remove("min"); focusWin(id); }
+  function toggleMax(id) { var w = wins[id]; if (!w) return; w.maximized = !w.maximized; w.el.classList.toggle("max", w.maximized); $(".wbtn.maxi", w.el).textContent = w.maximized ? "❐" : "▢"; }
+  function closeWin(id) { var w = wins[id]; if (!w) return; w.el.remove(); if (w.task) w.task.remove(); delete wins[id]; }
+  function closeAll() { Object.keys(wins).forEach(closeWin); }
+  function toast(msg) { var t = $("#toast"); t.textContent = msg; t.classList.add("on"); setTimeout(function () { t.classList.remove("on"); }, 1800); }
+
+  // ==================== calculator ====================
+  var calcData = {};
+  function openCalc() {
+    var w = createWindow({ app: "calc", title: "计算器", cls: "calc" });
+    if (w.body.dataset.ready) return w;
+    w.body.dataset.ready = "1";
+    w.body.innerHTML = "<div class=\"disp\"><small id=\"calcExpr\"></small><b id=\"calcDisp\">0</b></div><div class=\"keys\">" +
+      ["C", "(", ")", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "0", ".", "="].map(function (k) {
+        var isOp = ["÷", "×", "−", "+", "C", "(", ")"].indexOf(k) >= 0;
+        var wide = k === "0" ? " wide" : "";
+        var eq = k === "=" ? " eq" : "";
+        return "<button data-k=\"" + k + "\" class=\"" + (isOp ? "op" : "") + wide + eq + "\">" + k + "</button>";
+      }).join("") + "</div>";
+    var expr = "";
+    function render() { $("#calcExpr", w.el).textContent = expr.split("/").join("÷"); $("#calcDisp", w.el).textContent = calcData.preview === undefined ? (expr || "0") : calcData.preview; }
+    function press(k) {
+      if (k === "C") { expr = ""; calcData.preview = undefined; render(); return; }
+      if (k === "=") {
+        try {
+          var js = expr.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-");
+          if (!js) return;
+          var val = Function("return (" + js + ")")();
+          calcData.expr = expr; calcData.result = val;
+          $("#calcExpr", w.el).textContent = expr + " =";
+          $("#calcDisp", w.el).textContent = Number.isInteger(val) ? val.toLocaleString("en-US") : String(val);
+          calcData.preview = undefined; expr = String(val);
+        } catch (e) { $("#calcDisp", w.el).textContent = "错误"; expr = ""; }
+        return;
+      }
+      if (["÷", "×", "−", "+"].indexOf(k) >= 0) { if (expr === "" && k !== "−") return; if (["÷", "×", "−", "+"].indexOf(expr.slice(-1)) >= 0) expr = expr.slice(0, -1); }
+      if (k === ".") { var last = expr.split(/[+-×÷]/).pop(); if (last.indexOf(".") >= 0) return; if (!last) expr += "0"; }
+      expr += k; render();
+      if (!/[+-×÷(]$/.test(expr)) {
+        try { var v = Function("return (" + expr.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-") + ")")(); calcData.preview = Number.isInteger(v) ? v.toLocaleString("en-US") : v.toFixed(4).replace(/\.?0+$/, ""); } catch (e) { calcData.preview = undefined; }
+        $("#calcDisp", w.el).textContent = calcData.preview || expr;
+      }
+    }
+    $$("button", w.body).forEach(function (b) { b.addEventListener("click", function () { press(b.dataset.k); }); });
+    w.press = function (k) { var b = $("button[data-k=\"" + k + "\"]", w.el); if (b) { b.classList.add("press"); setTimeout(function () { b.classList.remove("press"); }, 120); } press(k); };
+    render();
+    return w;
+  }
+
+  // ==================== notepad ====================
+  function openNote(path) {
+    var title = path ? "记事本 - " + path.split("/").pop() : "记事本 - 未命名.txt";
+    var w = createWindow({ app: "note", title: title, cls: "note" });
+    if (w.body.dataset.ready) { if (path) w.load(path); return w; }
+    w.body.dataset.ready = "1";
+    w.body.innerHTML = "<div class=\"note-tools\"><button class=\"btn save\">保存</button><button class=\"btn saveas\">另存为</button><span class=\"pathlabel\">未保存</span></div><textarea spellcheck=\"false\"></textarea><div class=\"status\">就绪</div>";
+    var ta = $("textarea", w.body), status = $(".status", w.body), label = $(".pathlabel", w.body);
+    var curPath = null;
+    w.load = function (p) { curPath = normPath(p); var e = fsRead(curPath); if (e && e.type === "text") ta.value = e.text; label.textContent = curPath; status.textContent = "已打开 " + curPath; status.classList.remove("ok"); w.setTitle("记事本 - " + p.split("/").pop()); focusWin("note"); };
+    function save() {
+      if (!curPath) curPath = "/文档/未命名.txt";
+      fsWrite(curPath, "text", ta.value);
+      label.textContent = curPath;
+      status.textContent = "已保存到 " + curPath + " · " + ta.value.length + " 字"; status.classList.add("ok");
+      toast("已保存：" + curPath);
+      refreshFileManagers();
+    }
+    $(".save", w.body).addEventListener("click", save);
+    $(".saveas", w.body).addEventListener("click", function () { var p = prompt("保存到路径：", curPath || "/文档/新文件.txt"); if (p) { curPath = normPath(p); save(); } });
+    w.load = w.load; w.setPath = function (p) { curPath = normPath(p); label.textContent = curPath; w.setTitle("记事本 - " + curPath.split("/").pop()); };
+    w.typeText = function (text) { ta.value = text; };
+    w.save = save;
+    w.notePath = function () { return curPath; };
+    w.getText = function () { return ta.value; };
+    w.el.addEventListener("mousedown", function () { focusWin("note"); });
+    if (path) w.load(path);
+    return w;
+  }
+
+  // ==================== paint ====================
+  function openPaint() {
+    var w = createWindow({ app: "paint", title: "画板 - 未命名.png", cls: "paint" });
+    if (w.body.dataset.ready) return w;
+    w.body.dataset.ready = "1";
+    var colors = ["#1d2838", "#e5484d", "#2563eb", "#1a8f55", "#ff9f1c", "#c05cff"];
+    w.body.innerHTML = "<div class=\"paint-tools\">" + colors.map(function (c, i) { return "<span class=\"swatch" + (i === 0 ? " on" : "") + "\" data-c=\"" + c + "\" style=\"background:" + c + "\"></span>"; }).join("") + "<button class=\"erase\">橡皮</button><button class=\"clear\">清空</button><input class=\"pname\" value=\"未命名.png\" style=\"width:108px;border:1px solid #d5deea;border-radius:7px;height:26px;padding:0 8px;font-size:12px\" /><button class=\"psave\">保存</button><span class=\"psize\" style=\"margin-left:auto;font-family:ui-monospace,monospace\">笔刷 4px</span></div><canvas width=\"440\" height=\"300\"></canvas><div class=\"status\" style=\"height:24px;line-height:24px;font-size:11px;color:#8592a6;padding:0 12px;background:#f3f6fa;border-top:1px solid #e6ebf2\">在画布上拖动即可绘制</div>";
+    var cv = $("canvas", w.body), g = cv.getContext("2d");
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, cv.width, cv.height);
+    var color = "#1d2838", size = 4, drawing = false, erasing = false;
+    function swatchClick(c) { color = c; erasing = false; $$(".swatch", w.body).forEach(function (s) { s.classList.toggle("on", s.dataset.c === c); }); }
+    $$(".swatch", w.body).forEach(function (s) { s.addEventListener("click", function () { swatchClick(s.dataset.c); }); });
+    $(".erase", w.body).addEventListener("click", function () { erasing = true; $$(".swatch", w.body).forEach(function (s) { s.classList.remove("on"); }); });
+    $(".clear", w.body).addEventListener("click", function () { g.fillStyle = "#ffffff"; g.fillRect(0, 0, cv.width, cv.height); });
+    function pt(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
+    function startStroke(p, c) { drawing = true; strokeColor = c || color; strokeErase = c ? false : erasing; g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = size; g.strokeStyle = strokeErase ? "#ffffff" : strokeColor; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + 0.01, p.y); g.stroke(); }
+    var strokeColor = color, strokeErase = false;
+    function moveStroke(p) { if (!drawing) return; g.lineTo(p.x, p.y); g.stroke(); }
+    function endStroke() { drawing = false; }
+    cv.addEventListener("mousedown", function (e) { startStroke(pt(e)); e.preventDefault(); });
+    cv.addEventListener("mousemove", function (e) { moveStroke(pt(e)); });
+    window.addEventListener("mouseup", endStroke);
+    w.paint = {
+      stroke: function (points, c, width) {
+        g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = width || 4; g.strokeStyle = c || color;
+        g.beginPath(); points.forEach(function (p, i) { if (i === 0) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); }); g.stroke();
+      },
+      fill: function (x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); },
+      save: function (name) {
+        var data = cv.toDataURL("image/png");
+        var p = fsWrite("/图片/" + (name || "未命名.png"), "image", data);
+        $(".status", w.body).textContent = "已保存 " + p + " · " + Math.round(data.length / 1024) + " KB";
+        w.setTitle("画板 - " + p.split("/").pop());
+        toast("已保存：" + p); refreshFileManagers();
+        return p;
+      },
+      swatch: swatchClick,
+      canvas: cv
+    };
+    $(".psave", w.body).addEventListener("click", function () {
+      var nm = ($(".pname", w.body).value || "未命名.png").trim();
+      if (!/\.png$/i.test(nm)) nm += ".png";
+      w.paint.save(nm);
+    });
+    return w;
+  }
+
+  // ==================== file manager ====================
+  function openFiles(startDir) {
+    var w = createWindow({ app: "files", title: "文件管理器", cls: "fm" });
+    if (w.body.dataset.ready) { if (startDir) w.go(startDir); return w; }
+    w.body.dataset.ready = "1";
+    w.body.innerHTML = "<div class=\"fm-bar\"><button class=\"up\">↑ 上级</button><span class=\"path\">/</span><span class=\"count\"></span></div><div class=\"fm-list\"></div><div class=\"fm-foot\">双击文件夹进入，双击文件打开</div>";
+    var cur = "/";
+    var listEl = $(".fm-list", w.body);
+    function render() {
+      $(".path", w.body).textContent = cur;
+      var items = fsList(cur);
+      $(".count", w.body).textContent = items.length + " 项";
+      listEl.innerHTML = items.map(function (it) {
+        var t = it.entry.type;
+        var ic = t === "dir" ? "▸" : t === "image" ? "▣" : "≡";
+        var cls = t === "dir" ? "dir" : t === "image" ? "img" : "txt";
+        var meta = t === "dir" ? "文件夹" : t === "text" ? (it.entry.text || "").length + " 字" : "PNG 图片";
+        return "<div class=\"fm-item\" data-path=\"" + it.path + "\" data-type=\"" + t + "\"><span class=\"fi " + cls + "\">" + ic + "</span><span>" + it.name + "</span><span class=\"meta\">" + meta + "</span></div>";
+      }).join("") || "<div style=\"padding:20px;color:#9aa7b8;font-size:13px\">（空文件夹）</div>";
+    }
+    w.go = function (dir) { cur = normPath(dir); render(); };
+    w.refresh = render;
+    w.el.addEventListener("mousedown", function () { focusWin("files"); });
+    listEl.addEventListener("click", function (e) { var it = e.target.closest(".fm-item"); if (!it) return; $$(".fm-item", listEl).forEach(function (x) { x.classList.remove("sel"); }); it.classList.add("sel"); });
+    listEl.addEventListener("dblclick", function (e) { var it = e.target.closest(".fm-item"); if (!it) return; w.openItem(it.dataset.path, it.dataset.type); });
+    w.openItem = function (path, type) {
+      if (type === "dir") { w.go(path); return; }
+      if (type === "text") { var n = openNote(path); focusWin("note"); if (n) n.load(path); }
+      else if (type === "image") { openViewer(path); }
+    };
+    w.openPath = function (path) { path = normPath(path); var it = fsRead(path); if (!it) { toast("文件不存在：" + path); return false; } if (it.type === "dir") { w.go(path); return true; } w.openItem(path, it.type); return true; };
+    $(".up", w.body).addEventListener("click", function () { if (cur !== "/") w.go(cur.split("/").slice(0, -1).join("/") || "/"); });
+    w.go(startDir || "/");
+    return w;
+  }
+  function refreshFileManagers() { if (wins.files && wins.files.refresh) wins.files.refresh(); }
+
+  // ==================== image viewer ====================
+  function openViewer(path) {
+    var w = createWindow({ app: "viewer", title: "图片查看器", cls: "viewer" });
+    if (!w.body.dataset.ready) {
+      w.body.dataset.ready = "1";
+      w.body.innerHTML = "<div class=\"canvas-wrap\"><img alt=\"\"></div><div class=\"meta\"></div>";
+    }
+    w.openPath = function (p) {
+      p = normPath(p); var e = fsRead(p); if (!e || e.type !== "image") { toast("不是图片：" + p); return; }
+      $("img", w.body).src = e.data;
+      $(".meta", w.body).textContent = p + " · " + Math.round(e.data.length * 0.75 / 1024) + " KB";
+      w.setTitle("图片查看器 - " + p.split("/").pop());
+      focusWin("viewer");
+    };
+    if (path) w.openPath(path);
+    return w;
+  }
+
+  // ==================== terminal ====================
+  function openTerm() {
+    var w = createWindow({ app: "term", title: "终端 - 小满", cls: "term" });
+    if (w.body.dataset.ready) return w;
+    w.body.dataset.ready = "1";
+    w.body.innerHTML = "<div class=\"term-body\"></div><div class=\"term-input\"><span class=\"prompt2\">xiaoman@xiaoman:~$</span><input spellcheck=\"false\" autocomplete=\"off\"></div>";
+    var out = $(".term-body", w.el), input = $("input", w.el), promptEl = $(".prompt2", w.el);
+    var cwd = "/";
+    function print(html, cls) { var d = document.createElement("div"); if (cls) d.className = cls; d.innerHTML = html; out.appendChild(d); out.scrollTop = out.scrollHeight; }
+    function promptPrefix() { return cwd === "/" ? "~" : cwd; }
+    function updatePrompt() { promptEl.textContent = "xiaoman@xiaoman:" + promptPrefix() + "$"; }
+    function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+    w.run = function (cmd, fromAuto) {
+      print("<span class=\"cmd\">" + esc("xiaoman@xiaoman:" + promptPrefix() + "$ ") + esc(cmd) + "</span>");
+      cmd = cmd.trim(); if (!cmd) return "";
+      var parts = cmd.split(/\s+/), c = parts[0], arg = parts.slice(1).join(" ");
+      var res = "";
+      if (c === "help") res = "可用命令：ls [目录]  cat <文件>  cd [目录]  pwd  date  whoami  clear  help";
+      else if (c === "ls") {
+        var dir = arg ? normPath(cwd === "/" ? "/" + arg : cwd + "/" + arg) : cwd;
+        var e = dir === "/" ? { type: "dir" } : fsRead(dir);
+        if (!e || e.type !== "dir") { res = "ls: 无法访问 " + dir + "：不是目录"; print(esc(res), "err"); return res; }
+        var items = fsList(dir);
+        res = items.map(function (it) { return it.entry.type === "dir" ? "<span class=\"dir\">" + esc(it.name) + "/</span>" : esc(it.name); }).join("    ");
+        print(res || "");
+      } else if (c === "cat") {
+        if (!arg) { res = "cat: 缺少文件名"; print(esc(res), "err"); return res; }
+        var p = arg.startsWith("/") ? normPath(arg) : normPath(cwd === "/" ? "/" + arg : cwd + "/" + arg);
+        var f = fsRead(p);
+        if (!f) { res = "cat: " + arg + ": 没有那个文件或目录"; print(esc(res), "err"); return res; }
+        if (f.type === "dir") { res = "cat: " + arg + ": 是一个目录"; print(esc(res), "err"); return res; }
+        if (f.type === "image") { res = "cat: " + arg + ": 二进制图片文件（可用图片查看器打开）"; print(esc(res), "ok"); return res; }
+        res = f.text; print(esc(res));
+      } else if (c === "cd") {
+        if (!arg || arg === "~") { cwd = "/"; updatePrompt(); return ""; }
+        var nd = arg.startsWith("/") ? normPath(arg) : normPath(cwd === "/" ? "/" + arg : cwd + "/" + arg);
+        var de = fsRead(nd);
+        if (!de || de.type !== "dir") { res = "cd: " + arg + ": 没有那个目录"; print(esc(res), "err"); return res; }
+        cwd = nd; updatePrompt();
+      } else if (c === "pwd") { res = cwd; print(esc(res)); }
+      else if (c === "whoami") { res = "xiaoman"; print("xiaoman"); }
+      else if (c === "date") { var d = new Date(); res = dateStr(d) + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0") + " CST"; print(esc(res)); }
+      else if (c === "clear") { out.innerHTML = ""; }
+      else { res = c + ": 未找到命令（输入 help 查看可用命令）"; print(esc(res), "err"); }
+      return res;
+    };
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") { var v = input.value; input.value = ""; w.run(v); } });
+    w.el.addEventListener("mousedown", function () { focusWin("term"); setTimeout(function () { input.focus(); }, 0); });
+    w.focusInput = function () { input.focus(); };
+    print("<span class=\"dir\">小满 OS 终端</span> · 输入 <b>help</b> 查看命令");
+    return w;
+  }
+
+  // ==================== app router ====================
+  function openApp(id, arg) {
+    if (id === "calc") return openCalc();
+    if (id === "note") return openNote(arg);
+    if (id === "paint") return openPaint();
+    if (id === "files") return openFiles(arg);
+    if (id === "viewer") return openViewer(arg);
+    if (id === "term") return openTerm();
+  }
+
+  // ==================== fake cursor automation ====================
+  var cursorEl = $("#cursor"), rippleEl = $("#ripple");
+  var curX = innerWidth * 0.5, curY = innerHeight * 0.5;
+  function setCursor(x, y) { curX = x; curY = y; cursorEl.style.left = (x - 3) + "px"; cursorEl.style.top = (y - 2) + "px"; }
+  setCursor(curX, curY);
+  function animateCursor(x, y, dur) {
+    var sx = curX, sy = curY; var t0 = performance.now();
+    return new Promise(function (res) {
+      function step(now) {
+        var u = Math.min(1, (now - t0) / dur);
+        var e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        setCursor(sx + (x - sx) * e, sy + (y - sy) * e);
+        if (u < 1) requestAnimationFrame(step); else res();
+      }
+      requestAnimationFrame(step);
+    });
+  }
+  function cursorClick() {
+    cursorEl.classList.add("down"); rippleEl.style.left = (curX - 13) + "px"; rippleEl.style.top = (curY - 13) + "px";
+    rippleEl.classList.remove("go"); void rippleEl.offsetWidth; rippleEl.classList.add("go");
+    setTimeout(function () { cursorEl.classList.remove("down"); }, 130);
+  }
+  async function moveTo(el, dur) {
+    if (!el) return;
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    var r = el.getBoundingClientRect();
+    await animateCursor(r.left + r.width / 2, r.top + r.height / 2, dur === undefined ? 420 : dur);
+  }
+  async function clickEl(el, dur) {
+    await moveTo(el, dur === undefined ? 420 : dur);
+    await sleep(80); cursorClick(); await sleep(40);
+    el.click();
+    await sleep(120);
+  }
+  async function dblClickEl(el, dur) {
+    await moveTo(el, dur === undefined ? 400 : dur);
+    await sleep(80); cursorClick(); await sleep(60); cursorClick();
+    el.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    await sleep(200);
+  }
+  async function typeText(str, perChar) {
+    for (var i = 0; i < str.length; i++) {
+      var ch = str[i];
+      inputTarget.value += ch;
+      inputTarget.dispatchEvent(new Event("input", { bubbles: true }));
+      await sleep(perChar === undefined ? 16 : perChar);
+    }
+  }
+  var inputTarget = null;
+  async function typeInto(el, str, perChar) { inputTarget = el; await typeText(str, perChar); }
+
+  // ==================== demo script ====================
+  var demoRunning = false;
+  async function bootSequence() {
+    var boot = $("#boot"), bar = $("#bootBar"), dots = $("#bootDots");
+    boot.classList.remove("off"); boot.style.display = "flex";
+    bar.style.width = "0%";
+    var msgs = ["正在加载内核…", "挂载虚拟文件系统…", "启动桌面环境…", "准备就绪"];
+    for (var i = 0; i < 4; i++) { dots.textContent = msgs[i]; bar.style.width = ((i + 1) * 25) + "%"; await sleep(i === 0 ? 420 : 340); }
+    await sleep(260);
+    boot.classList.add("off");
+    setTimeout(function () { boot.style.display = "none"; }, 650);
+  }
+  async function demo() {
+    if (demoRunning) return; demoRunning = true;
+    closeAll(); fsReset(); refreshFileManagers();
+    $("#demoText").textContent = "自动演示中";
+    setCursor(innerWidth * 0.62, innerHeight * 0.55);
+    await bootSequence();
+    await sleep(500);
+
+    // 1) calculator: 1234 x 5678
+    var calcIcon = $(".icon[data-app=\"calc\"]");
+    await dblClickEl(calcIcon);
+    var calcW = openCalc(); focusWin("calc"); await sleep(300);
+    for (var k = 0; k < "1234".length; k++) { await clickEl($("button[data-k=\"" + "1234"[k] + "\"]", calcW.el), 230); }
+    await clickEl($("button[data-k=\"×\"]", calcW.el), 240);
+    for (var k2 = 0; k2 < "5678".length; k2++) { await clickEl($("button[data-k=\"" + "5678"[k2] + "\"]", calcW.el), 230); }
+    await sleep(200);
+    await clickEl($("button[data-k=\"=\"]", calcW.el), 300);
+    await sleep(900);
+    await clickEl($(".wbtn.min", calcW.el), 340);
+    await sleep(300);
+
+    // 2) notepad: write diary & save
+    await dblClickEl($(".icon[data-app=\"note\"]"));
+    var noteW = openNote(); focusWin("note"); await sleep(300);
+    noteW.setPath("/文档/日记.txt");
+    var diary = "2026 年 12 月 14 日  星期一  晴\n\n今天把「小满 OS」的自动演示跑通了：\n1. 计算器：1234 × 5678 = 7,006,652\n2. 记事本：把这篇日记保存到 /文档/日记.txt\n3. 画板：画一张笑脸并保存成图片\n4. 文件管理器：从 /文档 和 /图片 里把它们重新打开\n5. 终端：用 ls / cat / date 再核对一遍\n";
+    await clickEl($(".note textarea", noteW.el), 380);
+    await typeInto($(".note textarea", noteW.el), diary, 12);
+    await sleep(200);
+    await clickEl($(".note .save", noteW.el), 380);
+    await sleep(700);
+    await clickEl($(".wbtn.min", noteW.el), 320);
+    await sleep(250);
+
+    // 3) paint: draw smiley & save
+    await dblClickEl($(".icon[data-app=\"paint\"]"));
+    var paintW = openPaint(); focusWin("paint"); await sleep(300);
+    // face circle
+    var pts = []; for (var a = 0; a <= 64; a++) { var ang = -Math.PI / 2 + a / 64 * Math.PI * 2; pts.push([220 + Math.cos(ang) * 92, 150 + Math.sin(ang) * 92]); }
+    paintW.paint.stroke(pts, "#1d2838", 5);
+    await sleep(120);
+    // eyes
+    paintW.paint.stroke([[188, 124], [190, 128]], "#1d2838", 11);
+    paintW.paint.stroke([[252, 124], [254, 128]], "#1d2838", 11);
+    // smile
+    var smile = []; for (var sm = 0; sm <= 30; sm++) { var sa = 0.15 + sm / 30 * (Math.PI - 0.3); smile.push([220 + Math.cos(sa) * 58, 150 + Math.sin(sa) * 62]); }
+    paintW.paint.stroke(smile, "#e5484d", 5);
+    // cheeks
+    paintW.paint.fill(158, 162, 12, "rgba(255,159,28,.35)"); paintW.paint.fill(282, 162, 12, "rgba(255,159,28,.35)");
+    await sleep(300);
+    var pnameInp = $(".pname", paintW.el);
+    await clickEl(pnameInp, 320);
+    pnameInp.value = "笑脸.png";
+    await sleep(150);
+    await clickEl($(".psave", paintW.el), 380);
+    await sleep(600);
+    await clickEl($(".wbtn.min", paintW.el), 320);
+    await sleep(250);
+
+    // 4) file manager: open diary then image
+    await dblClickEl($(".icon[data-app=\"files\"]"));
+    var fmW = openFiles(); focusWin("files"); await sleep(300);
+    var docItem = $$(".fm-item", fmW.el).filter(function (e) { return e.dataset.path === "/文档"; })[0];
+    await dblClickEl(docItem, 380);
+    await sleep(400);
+    var diaryItem = $$(".fm-item", fmW.el).filter(function (e) { return e.dataset.path === "/文档/日记.txt"; })[0];
+    await dblClickEl(diaryItem, 380);
+    await sleep(700);
+    var noteW2 = wins.note;
+    if (noteW2) { focusWin("note"); noteW2.load("/文档/日记.txt"); await sleep(600); }
+    focusWin("files");
+    await sleep(300);
+    var backBtn = $(".fm-bar .up", fmW.el);
+    await clickEl(backBtn, 360); await sleep(300);
+    var imgItem = $$(".fm-item", fmW.el).filter(function (e) { return e.dataset.path === "/图片"; })[0];
+    await dblClickEl(imgItem, 380); await sleep(400);
+    var smileItem = $$(".fm-item", fmW.el).filter(function (e) { return e.dataset.path === "/图片/笑脸.png"; })[0];
+    await dblClickEl(smileItem, 380); await sleep(800);
+    await clickEl($(".wbtn.min", fmW.el), 320);
+    await sleep(250);
+
+    // 5) terminal
+    await dblClickEl($(".icon[data-app=\"term\"]"));
+    var termW = openTerm(); focusWin("term"); await sleep(400);
+    var termInput = $("input", termW.el);
+    async function runCmd(cmd) {
+      await clickEl(termInput, 280);
+      termInput.value = "";
+      await typeInto(termInput, cmd, 26);
+      await sleep(120);
+      termInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await sleep(700);
+    }
+    await runCmd("ls");
+    await runCmd("cd 文档");
+    await runCmd("ls");
+    await runCmd("cat 日记.txt");
+    await runCmd("date");
+    await sleep(1200);
+
+    $("#demoText").textContent = "演示完成 · 即将重新开始";
+    await sleep(5200);
+    demoRunning = false;
+    demo();
+  }
+
+  // keep camera/zoom consistent for fullscreen
+  window.addEventListener("dblclick", function (e) { if (e.target.closest(".titlebar")) toggleMax(e.target.closest(".win") ? e.target.closest(".win").querySelector(".tname span").textContent : ""); });
+
+  // expose for debugging/tests
+  window.__os = { getFS: function () { return JSON.parse(JSON.stringify(FS)); }, getWins: function () { return Object.keys(wins); }, demo: demo };
+
+  demo();
+})();
+</script>
+</body>
+</html>

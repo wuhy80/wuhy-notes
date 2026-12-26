@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 十项全能 · DeepSeek flash 网页复现</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #070b13; color: #dfe9f7; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; overflow: hidden; }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 12px 20px 8px; background: linear-gradient(180deg, #0d1626, #080d17); border-bottom: 1px solid #1e2c42; }
+  .top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .brand { font-size: 18px; font-weight: 800; letter-spacing: .06em; color: #eaf4ff; }
+  .brand em { font-style: normal; color: #ffcf8a; }
+  .sub { font-size: 11px; color: #7e97b8; letter-spacing: .12em; }
+  .stats { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { padding: 4px 10px; border-radius: 99px; background: #101c2e; border: 1px solid #24364f; font-size: 11px; color: #9fb8d8; }
+  .chip b { color: #eaf4ff; font-family: ui-monospace, Consolas, monospace; }
+  .chip.gold b { color: #ffd28a; }
+  .chips2 { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .tab { padding: 6px 12px; border-radius: 9px; background: #0f1a2c; border: 1px solid #22344d; color: #a9c1df; font-size: 12px; cursor: pointer; transition: all .15s; display: flex; align-items: center; gap: 7px; }
+  .tab:hover { border-color: #4f83c2; color: #fff; }
+  .tab.on { background: linear-gradient(135deg, rgba(255,180,100,.22), rgba(255,120,110,.14)); border-color: #ffb86b; color: #ffe4bd; }
+  .tab .no { font-family: ui-monospace, Consolas, monospace; font-size: 10px; color: #6f8aad; }
+  .tab .sc { font-family: ui-monospace, Consolas, monospace; font-size: 10px; color: #7fe6c0; }
+  .tab.on .sc { color: #ffd28a; }
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 14px 0; gap: 6px; }
+  .infobar { display: flex; align-items: center; gap: 12px; font-size: 11px; color: #8aa3c4; flex-wrap: wrap; flex: none; }
+  .infobar b { color: #d6e8ff; }
+  .infobar .note { color: #f0b27a; }
+  .infobar .spacer { flex: 1; }
+  .mini { cursor: pointer; border: 1px solid #2a3f5c; background: #101c2e; color: #cfe4ff; border-radius: 7px; padding: 4px 9px; font-size: 11px; }
+  .mini:hover { border-color: #ffcf8a; }
+  .stagewrap { flex: 1; min-height: 0; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid #24364f; background: #05090f; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #05090f; }
+  footer { padding: 6px 16px 8px; display: flex; align-items: center; gap: 12px; font-size: 10.5px; color: #6f88a9; flex: none; flex-wrap: wrap; }
+  footer b { color: #9fb8d8; }
+  footer .spacer { flex: 1; }
+  #all { position: fixed; inset: 0; background: rgba(3,7,14,.78); backdrop-filter: blur(6px); z-index: 20; display: none; place-items: center; }
+  #all.on { display: grid; }
+  .panel { width: min(920px, 94vw); max-height: 86vh; overflow: auto; background: #0b1322; border: 1px solid #29405e; border-radius: 16px; padding: 18px 22px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .panel h2 { margin: 0 0 4px; font-size: 17px; color: #eaf4ff; }
+  .panel p { margin: 0 0 12px; font-size: 11.5px; color: #8aa3c4; line-height: 1.7; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .cols h3 { font-size: 12px; color: #ffd28a; margin: 0 0 6px; letter-spacing: .08em; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  td { padding: 5px 6px; border-bottom: 1px solid #18283d; color: #b9cde6; }
+  td.sc { text-align: right; font-family: ui-monospace, Consolas, monospace; color: #7fe6c0; white-space: nowrap; }
+  td .cat { color: #6f88a9; font-size: 10px; }
+  .close { float: right; cursor: pointer; color: #8aa3c4; font-size: 18px; line-height: 1; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .brand { font-size: 15px; } .chips2 { display: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="top">
+      <div>
+        <div class="brand">AI 十项全能 · <em>网页复现</em></div>
+        <div class="sub">AI DECATHLON / DEEPSEEK FLASH 1214 / 6 WEB TASKS</div>
+      </div>
+      <div class="stats">
+        <span class="chip gold">官方总分 <b>34.7</b> · 第 17 / 33</span>
+        <span class="chip">标准评判题 <b>13.1</b></span>
+        <span class="chip">主动设计题 <b>56.4</b></span>
+      </div>
+    </div>
+    <div class="chips2" id="tabs"></div>
+  </header>
+  <main>
+    <div class="infobar">
+      <span id="taskTitle"><b>—</b></span>
+      <span id="taskMeta"></span>
+      <span class="note" id="taskNote"></span>
+      <span class="spacer"></span>
+      <button class="mini" id="allBtn">全部 13 题得分</button>
+    </div>
+    <div class="stagewrap"><iframe id="frame" title="demo" allow="autoplay; fullscreen"></iframe></div>
+  </main>
+  <footer>
+    <span>← → 切题</span><span>·</span><span><b>复现说明</b>：以下 6 页是 deepseek-flash 按题面要点做的独立 HTML（单文件、自动运行），因时间与篇幅做了简化，并非 60–100 分钟全量提交；官方成绩来自 AI 十项全能公开榜单（2026-12-15）。</span>
+    <span class="spacer"></span><span>source: octathlon.wendystars.com/decathlon</span>
+  </footer>
+</div>
+<div id="all">
+  <div class="panel">
+    <span class="close" id="closeAll">✕</span>
+    <h2>DeepSeek flash 1214 · 全部 13 题官方得分</h2>
+    <p>来源：AI 十项全能（AI Decathlon）公开榜单，2026-12-15 数据。总分 34.7 / 100，34 个参测模型中排第 17；标准评判题 13.1，主动设计题 56.4。设计题得分明显高于标准题，也是下面 6 个网页复现对应的 6 道题。</p>
+    <div class="cols">
+      <div><h3>主动设计题（网页产物 · 已复现）</h3><table id="designTbl"></table></div>
+      <div><h3>标准评判题（非网页产物）</h3><table id="stdTbl"></table></div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var TASKS = [
+    { key: "ae", no: 1, name: "AE 风味动效设计编辑器", short: "AE 动效编辑器", cat: "复杂交互应用", minutes: 60, score: 60, file: "deepseek-flash/01-ae-editor.html", prompt: "合成与图层为骨架的动效设计编辑器，并内置 15 秒「锻字」示例动画", note: "复现：时间轴/关键帧/表达式/属性面板 + 15s 锻字（写法→成块→锻打→冷却），程序几何与节点做了示意" },
+    { key: "td", no: 2, name: "动态路由塔防", short: "动态路由塔防", cat: "游戏设计与开发", minutes: 90, score: 65, file: "deepseek-flash/02-tower-defense.html", prompt: "三维塔防《网络安全攻防战》：节点与链路攻防、动态改道、隔离节点", note: "复现：2.5D 节点地图 + 5 种塔/4 类敌人/Boss + 14 波 + 节点隔离改道；省去 Blender 式镜头与三维建模" },
+    { key: "jelly", no: 3, name: "果冻冲击与造浪水槽", short: "果冻与造浪", cat: "物理模拟", minutes: 60, score: 36.5, file: "deepseek-flash/03-jelly-tank.html", prompt: "网页模拟重球砸果冻、开裂碎块，以及多密度小球在造浪水槽中浮沉", note: "复现：PBD 弹簧网果冻 + 重球冲击/开裂；574 质点 PBF 水槽 + 造浪板 + 三种密度小球" },
+    { key: "harbor", no: 4, name: "太阳雨渔港 3D 渲染", short: "太阳雨渔港", cat: "视觉设计与渲染", minutes: 100, score: 74.1, file: "deepseek-flash/04-harbor.html", prompt: "Three.js 三渲二微缩渔港：太阳雨、堤岸、船、仓库与灯塔", note: "复现：Three.js 微缩场景（码头、渔船、仓库、候工室、灯塔、山坡村落、太阳雨、海鸥、猫），拖拽旋转" },
+    { key: "starship", no: 5, name: "星际战舰编队", short: "星际战舰", cat: "视觉设计与渲染", minutes: 90, score: 60.8, file: "deepseek-flash/05-starship.html", prompt: "数十艘体素战舰编队，镜头从外部穿进舰桥/反应堆/机库/走廊再回到外部开火", note: "复现：47 艘体素战舰 + 70 秒镜头巡游（舰桥、反应堆、机库、走廊、主炮击碎陨石）" },
+    { key: "os", no: 6, name: "操作系统嵌套", short: "操作系统嵌套", cat: "系统架构与实现", minutes: 90, score: 53.1, file: "deepseek-flash/06-nested-os.html", prompt: "桌面嵌套图形操作系统：系统里还能再启动系统，各自窗口/文件/程序", note: "复现：可递归嵌套 4 层的桌面系统（每层独立窗口/任务栏/文件系统/内核重启）、共享表格与图表、直升机播放器与排演、跨层投送" }
+  ];
+  var STD = [
+    ["形式化证明题", "数学推理", "12.5"], ["数学竞赛原创试题", "数学推理", "7.7"], ["光线追踪渲染加速", "性能优化", "44.6"], ["数字电路仿真器加速", "性能优化", "13.2"],
+    ["攻城略地", "算法对抗", "8.8"], ["鲁班锁拆解", "空间推理", "8"], ["机械结构重建", "几何建模", "9.5"]
+  ];
+  var tabsEl = document.getElementById("tabs"), frame = document.getElementById("frame");
+  var titleEl = document.getElementById("taskTitle"), metaEl = document.getElementById("taskMeta"), noteEl = document.getElementById("taskNote");
+  var cur = 0;
+  TASKS.forEach(function (t, i) {
+    var d = document.createElement("div"); d.className = "tab" + (i === 0 ? " on" : "");
+    d.innerHTML = '<span class="no">0' + t.no + '</span>' + t.short + '<span class="sc">' + t.score + '</span>';
+    d.addEventListener("click", function () { select(i); });
+    tabsEl.appendChild(d);
+  });
+  function select(i) {
+    cur = (i + TASKS.length) % TASKS.length;
+    var t = TASKS[cur];
+    document.querySelectorAll(".tab").forEach(function (el, k) { el.classList.toggle("on", k === cur); });
+    frame.src = t.file;
+    titleEl.innerHTML = "<b>" + t.name + "</b>";
+    metaEl.textContent = "· " + t.cat + " · 限时 " + t.minutes + " 分钟 · 官方得分 " + t.score + " · " + t.prompt;
+    noteEl.textContent = "（" + t.note + "）";
+    try { history.replaceState(null, "", "?task=" + t.key); } catch (e) { }
+  }
+  document.getElementById("allBtn").addEventListener("click", function () { document.getElementById("all").classList.add("on"); });
+  document.getElementById("closeAll").addEventListener("click", function () { document.getElementById("all").classList.remove("on"); });
+  document.getElementById("all").addEventListener("click", function (e) { if (e.target.id === "all") this.classList.remove("on"); });
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight") select(cur + 1);
+    if (e.key === "ArrowLeft") select(cur - 1);
+    if (e.key === "Escape") document.getElementById("all").classList.remove("on");
+  });
+  var dt = document.getElementById("designTbl"), st = document.getElementById("stdTbl");
+  TASKS.forEach(function (t) { dt.innerHTML += "<tr><td>" + t.no + ". " + t.name + ' <span class="cat">' + t.cat + " · " + t.minutes + 'min</span></td><td class="sc">' + t.score + "</td></tr>"; });
+  STD.forEach(function (r) { st.innerHTML += '<tr><td>' + r[0] + ' <span class="cat">' + r[1] + '</span></td><td class="sc">' + r[2] + "</td></tr>"; });
+  var q = (location.search.match(/task=([a-z]+)/) || [])[1];
+  var init = 0; TASKS.forEach(function (t, i) { if (t.key === q) init = i; });
+  select(init);
+})();
+</script>
+</body>
+</html>

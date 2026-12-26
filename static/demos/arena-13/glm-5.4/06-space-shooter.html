@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星域突围 · 太空射击（AI 自动驾驶演示）</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070a1c; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #tip { position: fixed; right: 14px; bottom: 12px; color: rgba(200, 220, 255, 0.6); font: 12px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+         pointer-events: none; user-select: none; text-align: right; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tip">方向键 / WASD 接管 · 空格开火 · P 切回自动驾驶</div>
+
+<script>
+(function () {
+  'use strict';
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  var TAU = Math.PI * 2;
+  var W = 0, H = 0, DPR = 1;
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function hit(ax, ay, ar, bx, by, br) { var dx = ax - bx, dy = ay - by, r = ar + br; return dx * dx + dy * dy < r * r; }
+
+  // ---------- 发光贴图 ----------
+  var COLOR = {
+    pink:   'rgba(255,80,190,0.95)',  cyan:   'rgba(90,235,255,0.95)',  violet: 'rgba(185,110,255,0.95)',
+    lime:   'rgba(150,255,110,0.95)', orange: 'rgba(255,170,70,0.95)',  red:    'rgba(255,70,70,0.95)',
+    white:  'rgba(255,255,255,0.9)',  yellow: 'rgba(255,230,90,0.95)',  blue:   'rgba(90,150,255,0.95)'
+  };
+  var GLOWS = {};
+  function drawGlow(key, x, y, size, alpha) {
+    var spr = GLOWS[key];
+    if (!spr) {
+      var c = document.createElement('canvas'); c.width = c.height = 64;
+      var g = c.getContext('2d');
+      var gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.22, COLOR[key]); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      spr = GLOWS[key] = c;
+    }
+    ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+    ctx.drawImage(spr, x - size / 2, y - size / 2, size, size);
+    ctx.globalAlpha = 1;
+  }
+  var planet = (function () {
+    var c = document.createElement('canvas'); c.width = c.height = 460;
+    var g = c.getContext('2d'), r = 150, cx = 230, cy = 230;
+    g.save();
+    g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip();
+    var base = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    base.addColorStop(0, '#8fdcff'); base.addColorStop(0.5, '#2f74da'); base.addColorStop(1, '#0b1a55');
+    g.fillStyle = base; g.fillRect(0, 0, 460, 460);
+    for (var i = 0; i < 9; i++) {
+      g.fillStyle = 'rgba(255,255,255,' + (0.03 + Math.random() * 0.07).toFixed(3) + ')';
+      g.beginPath(); g.ellipse(cx, cy - 110 + i * 27, r, 9 + Math.random() * 9, -0.12, 0, TAU); g.fill();
+    }
+    var sh = g.createRadialGradient(cx - 70, cy - 70, 20, cx, cy, r * 1.25);
+    sh.addColorStop(0, 'rgba(0,0,20,0)'); sh.addColorStop(0.6, 'rgba(0,0,20,0)'); sh.addColorStop(1, 'rgba(0,0,20,0.88)');
+    g.fillStyle = sh; g.fillRect(0, 0, 460, 460);
+    g.restore();
+    g.strokeStyle = 'rgba(200,180,255,0.42)'; g.lineWidth = 7;
+    g.beginPath(); g.ellipse(cx, cy, 218, 44, -0.32, 0, TAU); g.stroke();
+    return c;
+  })();
+
+  // ---------- 状态 ----------
+  var player = { x: 160, y: 360, vx: 0, vy: 0, r: 13, fireT: 0, inv: 0, dodge: 0, target: null };
+  var PSPEED = 440;
+  var state = { t: 0, score: 0, wave: 0, hull: 100, shield: 0, weapon: 1, combo: 1, comboT: 0, kills: 0,
+                respawn: 0, auto: true, flash: 0, banner: '', bannerT: 0 };
+  var shake = 0;
+  var bullets = [], ebullets = [], enemies = [], parts = [], rings = [], pickups = [], texts = [];
+  var boss = null, spawnQueue = [], waveClock = 0, phase = 'intro', phaseT = 2.2;
+  var stars = [];
+  var keys = {};
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.max(2, Math.floor(W * DPR));
+    cv.height = Math.max(2, Math.floor(H * DPR));
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    stars.length = 0;
+    for (var i = 0; i < 220; i++) stars.push({ x: Math.random() * W, y: Math.random() * H, z: Math.random() });
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  window.addEventListener('keydown', function (e) {
+    keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) e.preventDefault();
+    if (e.code === 'KeyP') { state.auto = !state.auto; state.banner = state.auto ? 'AI 自动驾驶 · 已接管' : '手动控制'; state.bannerT = 1.6; }
+    else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].indexOf(e.code) >= 0) state.auto = false;
+  });
+  window.addEventListener('keyup', function (e) { keys[e.code] = false; });
+
+  function banner(s) { state.banner = s; state.bannerT = 2.2; }
+  function pop(x, y, s, color) { texts.push({ x: x, y: y, s: s, color: color || '#ffffff', life: 0.9 }); }
+
+  // ---------- 生成 ----------
+  function eBullet(x, y, a, speed, r, color) {
+    ebullets.push({ x: x, y: y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r, color: color, near: false });
+  }
+  function aimShot(e, speed, r, color) { eBullet(e.x, e.y, Math.atan2(player.y - e.y, player.x - e.x), speed, r, color); }
+  function ring(e) { for (var k = 0; k < 14; k++) eBullet(e.x, e.y, k * TAU / 14, 200, 6, 'orange'); }
+
+  function spawnEnemy(type, y) {
+    var e = { type: type, x: W + 60, y: y, baseY: y, vx: 0, vy: 0, t: 0, hp: 1, r: 16, seed: rand(0, TAU), fireT: rand(0.5, 1.3), a: rand(0, TAU) };
+    if (type === 'drone') { e.hp = 2; e.r = 16; }
+    else if (type === 'striker') { e.hp = 1; e.r = 13; }
+    else if (type === 'spinner') { e.hp = 5; e.r = 20; }
+    else if (type === 'gunship') { e.hp = 9; e.r = 30; }
+    else if (type === 'mine') { e.hp = 3; e.r = 15; }
+    enemies.push(e);
+  }
+
+  function startWave() {
+    state.wave++;
+    spawnQueue.length = 0; waveClock = 0;
+    if (state.wave % 4 === 0) {
+      phase = 'boss';
+      boss = { x: W + 180, y: H / 2, r: 76, hp: 520 + state.wave * 70, maxHp: 520 + state.wave * 70, t: 0, mode: 1, fireT: 1.4, spiralA: 0, sT: 0, inv: 1 };
+      banner('WARNING · BOSS 来袭');
+      return;
+    }
+    var budget = 5 + state.wave * 2, t = 0.6;
+    while (budget > 0) {
+      var pool = ['drone'];
+      if (state.wave >= 2) pool.push('striker');
+      if (state.wave >= 3) pool.push('spinner', 'drone');
+      if (state.wave >= 4) pool.push('gunship');
+      if (state.wave >= 5) pool.push('mine');
+      var type = pool[(Math.random() * pool.length) | 0];
+      if (type === 'drone' && Math.random() < 0.5) {
+        var y = rand(60, H - 60), n = 3 + ((Math.random() * 3) | 0);
+        for (var i = 0; i < n; i++) spawnQueue.push({ t: t + i * 0.35, type: 'drone', y: y });
+        budget -= n; t += 1.7;
+      } else {
+        spawnQueue.push({ t: t, type: type, y: rand(60, H - 60) });
+        budget -= type === 'gunship' ? 3 : 1; t += rand(0.7, 1.5);
+      }
+    }
+    phase = 'wave';
+    banner('第 ' + state.wave + ' 波');
+  }
+
+  // ---------- 特效与掉落 ----------
+  function explode(o, color, n) {
+    for (var i = 0; i < n; i++) {
+      var a = rand(0, TAU), v = rand(40, 330);
+      parts.push({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.4, 0.95), r: rand(1.5, 4), color: color });
+    }
+    rings.push({ x: o.x, y: o.y, r: 8, life: 0.5, color: color });
+    shake = Math.min(16, shake + n * 0.4);
+  }
+  function drop(x, y, force) {
+    if (!force && Math.random() > 0.13) return;
+    var roll = Math.random();
+    pickups.push({ x: x, y: y, vy: rand(-40, 40), type: roll < 0.5 ? 'P' : roll < 0.78 ? 'S' : 'H', t: 0 });
+  }
+  function addScore(base, x, y) {
+    state.score += base * state.combo;
+    state.comboT = 2.4;
+    state.combo = Math.min(5, state.combo + (state.kills > 0 ? 0.5 : 0));
+    state.kills++;
+    pop(x, y, '+' + (base * state.combo | 0), '#ffe98a');
+  }
+  function kill(e, i) {
+    var base = { drone: 100, striker: 150, spinner: 250, gunship: 400, mine: 120 }[e.type] || 100;
+    var col = { drone: '#ff9a3c', striker: '#ff5a4a', spinner: '#5ae6ff', gunship: '#c07cff', mine: '#ff6060' }[e.type];
+    explode(e, col, e.type === 'gunship' ? 34 : 16);
+    addScore(base, e.x, e.y);
+    drop(e.x, e.y, e.type === 'gunship');
+    enemies.splice(i, 1);
+  }
+  function hurt(dmg) {
+    if (player.inv > 0 || state.respawn > 0) return;
+    if (state.shield > 0) { var use = Math.min(state.shield, dmg); state.shield -= use; dmg -= use; }
+    state.hull -= dmg;
+    state.combo = 1; state.comboT = 0;
+    shake = Math.min(18, shake + 7); state.flash = 0.35; player.inv = 1.3;
+    if (state.hull <= 0) {
+      state.hull = 0;
+      explode(player, '#ffffff', 44); explode(player, '#5ae6ff', 30);
+      state.respawn = 2.2; state.weapon = Math.max(1, state.weapon - 1);
+      banner('飞船被击落 · 重新出击');
+    }
+  }
+
+  // ---------- 自动驾驶 ----------
+  var CAND = [{ x: 0, y: 0 }];
+  (function () {
+    for (var k = 0; k < 16; k++) {
+      var a = k * TAU / 16;
+      CAND.push({ x: Math.cos(a) * PSPEED, y: Math.sin(a) * PSPEED });
+    }
+    CAND.push({ x: PSPEED * 0.5, y: 0 }, { x: -PSPEED * 0.5, y: 0 }, { x: 0, y: PSPEED * 0.5 }, { x: 0, y: -PSPEED * 0.5 });
+  })();
+
+  function autopilot() {
+    var tgt = (boss && phase === 'boss') ? boss : null, bd = Infinity;
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i];
+      if (e.x < -10) continue;
+      var d = (e.x - player.x) * (e.x - player.x) + (e.y - player.y) * (e.y - player.y);
+      if (d < bd) { bd = d; tgt = e; }
+    }
+    player.target = tgt;
+    var ty = tgt ? tgt.y : H / 2;
+    var tx = tgt ? tgt.x : W * 0.8;
+    var homeX = clamp(Math.min(W * 0.38, tx - 280), 70, W * 0.5);
+
+    // 收集危险体：敌方子弹、敌机、Boss 本体
+    var hz = [], k, s;
+    for (k = 0; k < ebullets.length; k++) {
+      var b = ebullets[k];
+      if (Math.abs(b.x - player.x) < 480 && Math.abs(b.y - player.y) < 480) hz.push({ x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r });
+    }
+    for (k = 0; k < enemies.length; k++) hz.push({ x: enemies[k].x, y: enemies[k].y, vx: enemies[k].vx, vy: enemies[k].vy, r: enemies[k].r + 6 });
+    if (boss && phase === 'boss') hz.push({ x: boss.x, y: boss.y, vx: 0, vy: 0, r: boss.r });
+
+    var best = null, bestCost = Infinity, maxDanger = 0;
+    for (k = 0; k < CAND.length; k++) {
+      var c = CAND[k], danger = 0;
+      for (s = 0; s < hz.length; s++) {
+        var h = hz[s];
+        var rx = h.x - player.x, ry = h.y - player.y;
+        var rvx = h.vx - c.x, rvy = h.vy - c.y;
+        var rv2 = rvx * rvx + rvy * rvy;
+        var tt = rv2 > 1 ? -(rx * rvx + ry * rvy) / rv2 : 0;
+        if (tt < 0 || tt > 0.9) continue;
+        var dx = rx + rvx * tt, dy = ry + rvy * tt;
+        var dmin = Math.sqrt(dx * dx + dy * dy);
+        var sig = player.r + h.r + 24;
+        if (dmin < sig * 2.2) danger += Math.exp(-(dmin * dmin) / (2 * sig * sig)) / (tt + 0.12);
+      }
+      var px = player.x + c.x * 0.35, py = player.y + c.y * 0.35;
+      var ctrl = (px - homeX) * (px - homeX) / 90000 + (py - ty) * (py - ty) / 50000;
+      var wall = (px < 44 || px > W * 0.82 || py < 44 || py > H - 44) ? 6 : 0;
+      var turn = ((c.x - player.vx) * (c.x - player.vx) + (c.y - player.vy) * (c.y - player.vy)) / (PSPEED * PSPEED) * 0.15;
+      var cost = danger * 9 + ctrl + wall + turn;
+      if (cost < bestCost) { bestCost = cost; best = c; maxDanger = danger; }
+    }
+    player.dodge = maxDanger > 0.09 ? Math.min(1, maxDanger) : player.dodge * 0.9;
+    return best || { x: 0, y: 0 };
+  }
+
+  // ---------- 开火 ----------
+  function fire() {
+    var lv = state.weapon, x = player.x + 24, y = player.y, sp = 780;
+    function shot(ox, oy, ang) { bullets.push({ x: x + ox, y: y + oy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: 4 }); }
+    if (lv === 1) shot(0, 0, 0);
+    else if (lv === 2) { shot(0, -7, 0); shot(0, 7, 0); }
+    else if (lv === 3) { shot(0, 0, 0); shot(0, -8, -0.11); shot(0, 8, 0.11); }
+    else if (lv === 4) { shot(0, 0, 0); shot(0, -8, -0.11); shot(0, 8, 0.11); shot(-6, -36, 0); shot(-6, 36, 0); }
+    else { shot(0, 0, 0); shot(0, -8, -0.12); shot(0, 8, 0.12); shot(0, -12, -0.24); shot(0, 12, 0.24); shot(-6, -36, 0); shot(-6, 36, 0); }
+  }
+
+  // ---------- 更新 ----------
+  function update(dt) {
+    state.t += dt;
+    if (state.bannerT > 0) state.bannerT -= dt;
+    if (state.flash > 0) state.flash -= dt;
+    shake *= Math.pow(0.02, dt);
+
+    // 阶段推进
+    if (phase === 'intro' || phase === 'clear') { phaseT -= dt; if (phaseT <= 0) startWave(); }
+    else if (phase === 'wave') {
+      waveClock += dt;
+      while (spawnQueue.length && spawnQueue[0].t <= waveClock) { var q = spawnQueue.shift(); spawnEnemy(q.type, q.y); }
+      if (!spawnQueue.length && !enemies.length) { phase = 'clear'; phaseT = 2.4; banner('第 ' + state.wave + ' 波 清除'); addScore(300, W / 2, H * 0.3); }
+    } else if (phase === 'boss' && !boss) { phase = 'clear'; phaseT = 3; }
+
+    // 玩家
+    if (state.respawn > 0) {
+      state.respawn -= dt;
+      if (state.respawn <= 0) { player.x = 120; player.y = H / 2; player.vx = player.vy = 0; state.hull = 100; player.inv = 2.2; }
+    } else {
+      var want;
+      if (state.auto) {
+        want = autopilot();
+      } else {
+        var ax = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+        var ay = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+        var n = Math.hypot(ax, ay) || 1;
+        want = { x: ax / n * PSPEED, y: ay / n * PSPEED };
+      }
+      var acc = 3000 * dt;
+      player.vx += clamp(want.x - player.vx, -acc, acc);
+      player.vy += clamp(want.y - player.vy, -acc, acc);
+      player.x = clamp(player.x + player.vx * dt, 28, W * 0.84);
+      player.y = clamp(player.y + player.vy * dt, 28, H - 28);
+      if (player.inv > 0) player.inv -= dt;
+      player.fireT -= dt;
+      var firing = state.auto || keys.Space;
+      if (player.fireT <= 0 && firing) { player.fireT = [0.15, 0.13, 0.12, 0.105, 0.09][state.weapon - 1]; fire(); }
+    }
+    if (state.comboT > 0) { state.comboT -= dt; if (state.comboT <= 0) state.combo = 1; }
+
+    // 我方子弹
+    for (var i = bullets.length - 1; i >= 0; i--) {
+      var b = bullets[i];
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.x > W + 20 || b.y < -20 || b.y > H + 20) { bullets.splice(i, 1); continue; }
+      var used = false;
+      if (boss && boss.x < W + 40 && hit(b.x, b.y, b.r, boss.x, boss.y, boss.r)) {
+        boss.hp--; used = true;
+        parts.push({ x: b.x, y: b.y, vx: rand(-80, 80), vy: rand(-80, 80), life: 0.2, r: 2, color: '#ffe98a' });
+        if (boss.hp <= 0) {
+          explode(boss, '#ffffff', 60); explode(boss, '#c07cff', 50); explode(boss, '#5ae6ff', 50);
+          addScore(5000 + state.wave * 1000, boss.x, boss.y);
+          drop(boss.x - 40, boss.y - 30, true); drop(boss.x, boss.y, true); drop(boss.x + 40, boss.y + 30, true);
+          boss = null;
+        }
+      }
+      if (!used) {
+        for (var j = enemies.length - 1; j >= 0; j--) {
+          var e = enemies[j];
+          if (hit(b.x, b.y, b.r, e.x, e.y, e.r)) {
+            e.hp--; used = true;
+            parts.push({ x: b.x, y: b.y, vx: rand(-90, 90), vy: rand(-90, 90), life: 0.18, r: 2, color: '#ffffff' });
+            if (e.hp <= 0) kill(e, j);
+            break;
+          }
+        }
+      }
+      if (used) bullets.splice(i, 1);
+    }
+
+    // 敌机
+    for (var k = enemies.length - 1; k >= 0; k--) {
+      var en = enemies[k];
+      en.t += dt;
+      if (en.type === 'drone') {
+        en.x -= 120 * dt; en.y = en.baseY + Math.sin(en.t * 2.2 + en.seed) * 46;
+        en.vx = -120; en.vy = Math.cos(en.t * 2.2 + en.seed) * 100;
+        en.fireT -= dt;
+        if (en.fireT <= 0 && en.x < W - 30) { en.fireT = rand(1.6, 2.4); aimShot(en, 240, 5, 'orange'); }
+      } else if (en.type === 'striker') {
+        en.x -= 440 * dt; en.y += Math.sin(en.t * 6 + en.seed) * 70 * dt; en.vx = -440; en.vy = 0;
+      } else if (en.type === 'spinner') {
+        en.x -= 85 * dt; en.y = en.baseY + Math.sin(en.t * 1.3 + en.seed) * 90; en.vx = -85; en.vy = 0;
+        en.fireT -= dt;
+        if (en.fireT <= 0 && en.x < W - 20) { en.fireT = 0.16; en.a += 0.55; eBullet(en.x, en.y, en.a, 190, 5, 'cyan'); }
+      } else if (en.type === 'gunship') {
+        if (en.x > W - 190) en.x -= 80 * dt;
+        en.vx = en.x > W - 190 ? -80 : 0; en.vy = 0;
+        en.fireT -= dt;
+        if (en.fireT <= 0 && en.x < W - 40) {
+          en.fireT = 2.1;
+          var an = Math.atan2(player.y - en.y, player.x - en.x);
+          for (var s2 = -1; s2 <= 1; s2++) eBullet(en.x, en.y, an + s2 * 0.24, 230, 6, 'violet');
+        }
+      } else if (en.type === 'mine') {
+        en.x -= 70 * dt; en.vx = -70; en.vy = 0;
+        if (en.t > 5 || (Math.abs(en.x - player.x) < 200 && Math.abs(en.y - player.y) < 120)) {
+          ring(en); explode(en, '#ff6060', 14); enemies.splice(k, 1); continue;
+        }
+      }
+      if (en.x < -70) { enemies.splice(k, 1); continue; }
+      if (state.respawn <= 0 && hit(en.x, en.y, en.r, player.x, player.y, player.r)) { hurt(18); en.hp -= 3; if (en.hp <= 0) kill(en, k); }
+    }
+
+    // Boss
+    if (boss) {
+      var bo = boss;
+      bo.t += dt;
+      if (bo.x > W - 180) bo.x -= 75 * dt;
+      else bo.y = H / 2 + Math.sin(bo.t * (bo.mode === 1 ? 0.5 : 0.9)) * (H * 0.26);
+      if (bo.inv > 0) bo.inv -= dt;
+      else {
+        var frac = bo.hp / bo.maxHp, mode = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
+        if (mode !== bo.mode) { bo.mode = mode; bo.inv = 0.9; bo.fireT = 0.5; banner('BOSS 切换攻击模式 ' + mode); shake = 12; }
+        else {
+          bo.fireT -= dt;
+          var aim = Math.atan2(player.y - bo.y, player.x - bo.x), q2, a2;
+          if (bo.mode === 1) {
+            if (bo.fireT <= 0) { bo.fireT = 0.85; for (q2 = -2; q2 <= 2; q2++) eBullet(bo.x - 44, bo.y, aim + q2 * 0.17, 270, 7, 'pink'); }
+          } else if (bo.mode === 2) {
+            if (bo.fireT <= 0) { bo.fireT = 1.7; for (q2 = 0; q2 < 18; q2++) eBullet(bo.x - 30, bo.y, q2 * TAU / 18 + bo.t, 190, 6, 'cyan'); }
+            bo.spiralA += dt * 4.2; bo.sT -= dt;
+            if (bo.sT <= 0) { bo.sT = 0.085; for (a2 = 0; a2 < 2; a2++) eBullet(bo.x - 30, bo.y, bo.spiralA + a2 * Math.PI, 240, 5, 'violet'); }
+          } else {
+            if (bo.fireT <= 0) {
+              bo.fireT = 0.5;
+              for (q2 = 0; q2 < 3; q2++) eBullet(rand(40, W - 70), -20, Math.PI / 2, 170 + q2 * 25, 6, 'lime');
+              eBullet(bo.x - 44, bo.y, aim, 330, 6, 'pink');
+            }
+          }
+        }
+      }
+      if (state.respawn <= 0 && hit(bo.x, bo.y, bo.r, player.x, player.y, player.r)) hurt(25);
+    }
+
+    // 敌方子弹
+    for (var m = ebullets.length - 1; m >= 0; m--) {
+      var eb = ebullets[m];
+      eb.x += eb.vx * dt; eb.y += eb.vy * dt;
+      if (eb.x < -40 || eb.x > W + 60 || eb.y < -40 || eb.y > H + 40) { ebullets.splice(m, 1); continue; }
+      if (state.respawn <= 0) {
+        var ddx = eb.x - player.x, ddy = eb.y - player.y, dd = ddx * ddx + ddy * ddy;
+        if (dd < 49) { hurt(10); ebullets.splice(m, 1); continue; }
+        if (!eb.near && dd < 34 * 34 && player.inv <= 0) { eb.near = true; state.score += 5 * state.combo; pop(player.x, player.y - 30, '擦弹', '#5ae6ff'); }
+      }
+    }
+
+    // 道具
+    for (var p = pickups.length - 1; p >= 0; p--) {
+      var pk = pickups[p];
+      pk.t += dt; pk.x -= 55 * dt; pk.y += pk.vy * dt;
+      if (pk.y < 20 || pk.y > H - 20) pk.vy *= -1;
+      var pdx = player.x - pk.x, pdy = player.y - pk.y, pd = Math.hypot(pdx, pdy);
+      if (pd < 170 && state.respawn <= 0) { pk.x += pdx / pd * 380 * dt; pk.y += pdy / pd * 380 * dt; }
+      if (state.respawn <= 0 && pd < 26) {
+        if (pk.type === 'P') { if (state.weapon < 5) { state.weapon++; pop(pk.x, pk.y, '武器升级 LV.' + state.weapon, '#5ae6ff'); } else state.score += 500; }
+        else if (pk.type === 'S') { state.shield = Math.min(80, state.shield + 40); pop(pk.x, pk.y, '护盾 +40', '#8fb0ff'); }
+        else { state.hull = Math.min(100, state.hull + 25); pop(pk.x, pk.y, '船体 +25', '#8dffb0'); }
+        pickups.splice(p, 1); continue;
+      }
+      if (pk.x < -30) pickups.splice(p, 1);
+    }
+
+    // 粒子
+    for (var q = parts.length - 1; q >= 0; q--) {
+      var pt = parts[q];
+      pt.life -= dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= Math.pow(0.05, dt); pt.vy *= Math.pow(0.05, dt);
+      if (pt.life <= 0) parts.splice(q, 1);
+    }
+    for (var r2 = rings.length - 1; r2 >= 0; r2--) {
+      var rg = rings[r2];
+      rg.life -= dt; rg.r += 520 * dt;
+      if (rg.life <= 0) rings.splice(r2, 1);
+    }
+    for (var x2 = texts.length - 1; x2 >= 0; x2--) {
+      texts[x2].life -= dt; texts[x2].y -= 36 * dt;
+      if (texts[x2].life <= 0) texts.splice(x2, 1);
+    }
+  }
+
+  // ---------- 绘制 ----------
+  function drawShip() {
+    var x = player.x, y = player.y;
+    if (player.inv > 0 && Math.floor(state.t * 20) % 2 === 0) return;
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow('cyan', x - 26, y, 44 + Math.random() * 10, 0.8);
+    drawGlow('blue', x - 16, y, 80, 0.35);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();                                        // 机身
+    ctx.moveTo(28, 0); ctx.lineTo(4, -9); ctx.lineTo(-18, -7); ctx.lineTo(-22, 0); ctx.lineTo(-18, 7); ctx.lineTo(4, 9);
+    ctx.closePath();
+    var g = ctx.createLinearGradient(0, -10, 0, 10);
+    g.addColorStop(0, '#f4fbff'); g.addColorStop(0.5, '#9fd8ff'); g.addColorStop(1, '#3f7fd0');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath();                                        // 机翼
+    ctx.moveTo(-2, -8); ctx.lineTo(-20, -24); ctx.lineTo(-26, -22); ctx.lineTo(-14, -6); ctx.closePath();
+    ctx.moveTo(-2, 8); ctx.lineTo(-20, 24); ctx.lineTo(-26, 22); ctx.lineTo(-14, 6); ctx.closePath();
+    ctx.fillStyle = '#2f6fd0'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(8, 0, 7, 4, 0, 0, TAU); ctx.fillStyle = '#e8fbff'; ctx.fill();
+    ctx.beginPath();                                        // 尾焰
+    var fl = 16 + Math.random() * 12;
+    ctx.moveTo(-21, -5); ctx.lineTo(-21 - fl, 0); ctx.lineTo(-21, 5); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,220,140,0.95)'; ctx.fill();
+    ctx.restore();
+    if (state.weapon >= 4) {                                // 僚机炮
+      for (var s = -1; s <= 1; s += 2) {
+        ctx.beginPath(); ctx.arc(x - 6, y + s * 36, 6, 0, TAU); ctx.fillStyle = '#5ae6ff'; ctx.fill();
+        ctx.beginPath(); ctx.arc(x - 6, y + s * 36, 3, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      }
+    }
+  }
+
+  function drawEnemy(e) {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    if (e.type === 'drone') {
+      ctx.rotate(Math.sin(e.t * 2.2 + e.seed) * 0.25);
+      ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(6, -14); ctx.lineTo(16, 0); ctx.lineTo(6, 14); ctx.closePath();
+      ctx.fillStyle = '#ff9a3c'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(8, -5); ctx.lineTo(8, 5); ctx.closePath(); ctx.fillStyle = '#3a1c08'; ctx.fill();
+    } else if (e.type === 'striker') {
+      ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(4, -7); ctx.lineTo(14, 0); ctx.lineTo(4, 7); ctx.closePath();
+      ctx.fillStyle = '#ff5a4a'; ctx.fill();
+      ctx.globalCompositeOperation = 'lighter'; drawGlow('yellow', 12, 0, 30, 0.7); ctx.globalCompositeOperation = 'source-over';
+    } else if (e.type === 'spinner') {
+      ctx.rotate(e.t * 4);
+      ctx.beginPath();
+      for (var k = 0; k < 4; k++) { var a = k * TAU / 4; ctx.lineTo(Math.cos(a) * 24, Math.sin(a) * 24); ctx.lineTo(Math.cos(a + TAU / 8) * 9, Math.sin(a + TAU / 8) * 9); }
+      ctx.closePath(); ctx.fillStyle = '#5ae6ff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+    } else if (e.type === 'gunship') {
+      ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(-18, -26); ctx.lineTo(30, -20); ctx.lineTo(38, 0); ctx.lineTo(30, 20); ctx.lineTo(-18, 26); ctx.closePath();
+      ctx.fillStyle = '#6a3aa8'; ctx.fill();
+      ctx.strokeStyle = '#c07cff'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(4, 0, 9, 0, TAU); ctx.fillStyle = '#f0d8ff'; ctx.fill();
+      ctx.globalCompositeOperation = 'lighter'; drawGlow('violet', -36, 0, 44, 0.8); ctx.globalCompositeOperation = 'source-over';
+    } else if (e.type === 'mine') {
+      var pu = 1 + Math.sin(e.t * 9) * 0.12;
+      ctx.beginPath();
+      for (var m = 0; m < 10; m++) { var an = m * TAU / 10; ctx.lineTo(Math.cos(an) * 18 * pu, Math.sin(an) * 18 * pu); ctx.lineTo(Math.cos(an + TAU / 20) * 10, Math.sin(an + TAU / 20) * 10); }
+      ctx.closePath(); ctx.fillStyle = '#ff6060'; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fillStyle = '#ffe0e0'; ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBoss() {
+    var b = boss;
+    var modeColor = ['#ff50be', '#5ae6ff', '#b0ff6a'][b.mode - 1];
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    if (b.inv > 0 && Math.floor(state.t * 24) % 2 === 0) ctx.globalAlpha = 0.45;
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(b.mode === 1 ? 'pink' : b.mode === 2 ? 'cyan' : 'lime', 0, 0, 260, 0.55);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.save();                                             // 外环
+    ctx.rotate(b.t * 0.6);
+    ctx.beginPath(); ctx.arc(0, 0, 74, 0, TAU); ctx.strokeStyle = modeColor; ctx.lineWidth = 6; ctx.setLineDash([30, 16]); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    ctx.beginPath();                                        // 舰体
+    ctx.moveTo(60, 0); ctx.lineTo(24, -52); ctx.lineTo(-52, -64); ctx.lineTo(-84, -26); ctx.lineTo(-84, 26); ctx.lineTo(-52, 64); ctx.lineTo(24, 52);
+    ctx.closePath();
+    var g = ctx.createLinearGradient(-80, -60, 50, 60);
+    g.addColorStop(0, '#3b2a6e'); g.addColorStop(0.5, '#1a1440'); g.addColorStop(1, '#0c0a24');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = modeColor; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(10, 0, 22, 0, TAU); ctx.fillStyle = modeColor; ctx.fill();
+    ctx.beginPath(); ctx.arc(10, 0, 10, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.globalCompositeOperation = 'lighter'; drawGlow('white', 10, 0, 90, 0.8); ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
+
+  function draw() {
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a0f2c'); g.addColorStop(1, '#050716');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';                // 星云
+    var n1 = ctx.createRadialGradient(W * 0.72, H * 0.42, 10, W * 0.72, H * 0.42, H * 0.75);
+    n1.addColorStop(0, 'rgba(150,60,220,0.30)'); n1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = n1; ctx.fillRect(0, 0, W, H);
+    var n2 = ctx.createRadialGradient(W * 0.25, H * 0.8, 10, W * 0.25, H * 0.8, H * 0.6);
+    n2.addColorStop(0, 'rgba(40,110,230,0.24)'); n2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = n2; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+
+    var px = W + 300 - (state.t * 6) % (W + 700);            // 远处的行星
+    ctx.drawImage(planet, px, H * 0.22 - 230, 460, 460);
+
+    for (var i = 0; i < stars.length; i++) {                 // 视差星空
+      var s = stars[i];
+      s.x -= (16 + s.z * s.z * 120) * lastDt;
+      if (s.x < 0) { s.x += W; s.y = Math.random() * H; }
+      ctx.fillStyle = s.z > 0.8 ? 'rgba(255,255,255,0.95)' : 'rgba(190,210,255,' + (0.25 + s.z * 0.5).toFixed(2) + ')';
+      var sz = s.z > 0.9 ? 2.2 : 1.3;
+      ctx.fillRect(s.x, s.y, sz, sz);
+    }
+
+    ctx.save();
+    if (shake > 0.3) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (var b = 0; b < bullets.length; b++) drawGlow('cyan', bullets[b].x, bullets[b].y, 26, 0.85);
+    for (var q = 0; q < ebullets.length; q++) drawGlow(ebullets[q].color, ebullets[q].x, ebullets[q].y, ebullets[q].r * 5.2, 0.85);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (var b2 = 0; b2 < bullets.length; b2++) {
+      ctx.beginPath(); ctx.moveTo(bullets[b2].x - 12, bullets[b2].y); ctx.lineTo(bullets[b2].x + 8, bullets[b2].y); ctx.stroke();
+    }
+    ctx.fillStyle = '#ffffff';
+    for (var q2 = 0; q2 < ebullets.length; q2++) {
+      ctx.beginPath(); ctx.arc(ebullets[q2].x, ebullets[q2].y, ebullets[q2].r * 0.55, 0, TAU); ctx.fill();
+    }
+
+    for (var e = 0; e < enemies.length; e++) drawEnemy(enemies[e]);
+    if (boss) drawBoss();
+
+    for (var p = 0; p < pickups.length; p++) {               // 道具
+      var pk = pickups[p], col = pk.type === 'P' ? '#5ae6ff' : pk.type === 'S' ? '#8fb0ff' : '#8dffb0';
+      ctx.globalCompositeOperation = 'lighter'; drawGlow(pk.type === 'P' ? 'cyan' : pk.type === 'S' ? 'blue' : 'lime', pk.x, pk.y, 46, 0.7); ctx.globalCompositeOperation = 'source-over';
+      ctx.save(); ctx.translate(pk.x, pk.y); ctx.rotate(pk.t * 2);
+      ctx.strokeRect(-9, -9, 18, 18); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(-9, -9, 18, 18);
+      ctx.restore();
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pk.type, pk.x, pk.y + 1);
+    }
+
+    if (state.respawn <= 0) {
+      if (state.auto && player.target) {                     // 自动驾驶的瞄准线
+        ctx.strokeStyle = 'rgba(90,230,255,0.28)'; ctx.lineWidth = 1; ctx.setLineDash([4, 8]);
+        ctx.beginPath(); ctx.moveTo(player.x + 30, player.y); ctx.lineTo(player.target.x, player.target.y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.beginPath(); ctx.arc(player.target.x, player.target.y, 22 + Math.sin(state.t * 6) * 3, 0, TAU); ctx.stroke();
+      }
+      drawShip();
+      if (state.auto && player.dodge > 0.12) {
+        ctx.fillStyle = 'rgba(255,233,138,' + Math.min(1, player.dodge).toFixed(2) + ')';
+        ctx.font = 'bold 13px system-ui, "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('闪避', player.x, player.y - 34);
+      }
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (var pt = 0; pt < parts.length; pt++) {
+      var pp = parts[pt];
+      ctx.globalAlpha = Math.max(0, Math.min(1, pp.life * 1.6));
+      ctx.fillStyle = pp.color;
+      ctx.beginPath(); ctx.arc(pp.x, pp.y, pp.r, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (var r = 0; r < rings.length; r++) {
+      ctx.globalAlpha = Math.max(0, rings[r].life * 2);
+      ctx.beginPath(); ctx.arc(rings[r].x, rings[r].y, rings[r].r, 0, TAU); ctx.strokeStyle = rings[r].color; ctx.lineWidth = 3; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+
+    ctx.font = 'bold 14px system-ui, "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (var t = 0; t < texts.length; t++) {
+      ctx.globalAlpha = Math.min(1, texts[t].life * 1.5);
+      ctx.fillStyle = texts[t].color; ctx.fillText(texts[t].s, texts[t].x, texts[t].y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    drawHud();
+    if (state.flash > 0) { ctx.fillStyle = 'rgba(255,70,70,' + (state.flash * 0.5).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
+    if (state.bannerT > 0) {
+      ctx.globalAlpha = Math.min(1, state.bannerT);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 30px system-ui, "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(state.banner, W / 2, H * 0.4);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function bar(x, y, w, h, frac, color) {
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = color; ctx.fillRect(x, y, w * clamp(frac, 0, 1), h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  }
+
+  function drawHud() {
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.font = 'bold 12px system-ui, "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#5ae6ff';
+    ctx.beginPath(); ctx.arc(24, 24, 5, 0, TAU); ctx.fill();
+    ctx.fillText(state.auto ? 'AI AUTOPILOT · ONLINE' : 'MANUAL CONTROL', 36, 25);
+    ctx.font = 'bold 26px ui-monospace, Consolas, monospace'; ctx.fillStyle = '#ffffff';
+    ctx.fillText('SCORE ' + ('0000000' + state.score).slice(-7), 18, 56);
+    ctx.font = 'bold 13px system-ui, sans-serif'; ctx.fillStyle = '#ffe98a';
+    if (state.combo > 1) ctx.fillText('x' + (state.combo | 0) + ' COMBO', 18, 80);
+    bar(18, 96, 190, 10, state.hull / 100, state.hull > 50 ? '#7dffa0' : state.hull > 25 ? '#ffd050' : '#ff5050');
+    if (state.shield > 0) bar(18, 110, 190, 6, state.shield / 80, '#8fb0ff');
+    ctx.fillStyle = 'rgba(200,220,255,0.85)'; ctx.font = '12px system-ui, "Microsoft YaHei", sans-serif';
+    ctx.fillText('HULL ' + Math.round(state.hull) + '%' + (state.shield > 0 ? '  SHIELD ' + Math.round(state.shield) : ''), 18, 128);
+
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(200,220,255,0.9)'; ctx.font = 'bold 13px ui-monospace, Consolas, monospace';
+    ctx.fillText('WAVE ' + ('00' + Math.max(1, state.wave)).slice(-2), W / 2, 26);
+    if (boss) {
+      bar(W / 2 - 220, 42, 440, 12, boss.hp / boss.maxHp, '#ff50be');
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.fillText('NOVA CARRIER · 模式 ' + boss.mode, W / 2, 66);
+    }
+
+    ctx.textAlign = 'right'; ctx.fillStyle = '#c9d8ff'; ctx.font = 'bold 13px ui-monospace, Consolas, monospace';
+    ctx.fillText('NOVA ARRAY  LV.' + state.weapon, W - 18, 26);
+    for (var i = 0; i < 5; i++) {
+      ctx.fillStyle = i < state.weapon ? '#5ae6ff' : 'rgba(255,255,255,0.18)';
+      ctx.fillRect(W - 18 - (5 - i) * 22, 36, 18, 5);
+    }
+  }
+
+  // ---------- 主循环 ----------
+  var last = performance.now(), lastDt = 0.016;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    var dt = Math.min(0.033, (now - last) / 1000);
+    last = now; lastDt = dt;
+    update(dt);
+    draw();
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

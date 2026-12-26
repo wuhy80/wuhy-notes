@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>汐域 OS · 操作系统嵌套</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #060b14; color: #e8f1ff; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; user-select: none; font-size: 12px; }
+  #root { position: fixed; inset: 0; }
+  .sys { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column; background: #0b1424; }
+  .desk { position: relative; flex: 1; overflow: hidden; min-height: 0; }
+  .icons { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; flex-wrap: wrap; gap: 2px; max-height: calc(100% - 10px); z-index: 1; align-content: flex-start; }
+  .icon { width: 76px; padding: 6px 4px 4px; border-radius: 8px; text-align: center; cursor: pointer; color: #eaf4ff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .icon:hover { background: rgba(140,200,255,.16); }
+  .icon .ic { font-size: 22px; line-height: 1.3; display: block; }
+  .icon .txt { font-size: 10px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win { position: absolute; background: rgba(15,24,40,.97); border: 1px solid rgba(120,180,255,.30); border-radius: 10px; box-shadow: 0 14px 44px rgba(0,0,0,.5); display: flex; flex-direction: column; overflow: hidden; min-width: 180px; min-height: 110px; }
+  .win.active { border-color: rgba(255,205,130,.65); box-shadow: 0 18px 54px rgba(0,0,0,.65), 0 0 0 1px rgba(255,205,130,.3); }
+  .win.max { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; }
+  .win.min { display: none; }
+  .titlebar { height: 25px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 9px; background: linear-gradient(180deg, rgba(44,66,96,.95), rgba(27,42,64,.95)); border-bottom: 1px solid rgba(120,170,240,.22); cursor: move; }
+  .titlebar .dot { width: 7px; height: 7px; border-radius: 50%; background: #ff6b6b; box-shadow: 12px 0 0 #ffd166, 24px 0 0 #5df2a0; margin-right: 26px; flex: none; }
+  .titlebar .ttl { flex: 1; font-size: 11px; color: #d6e7fb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .titlebar .wbtn { width: 19px; height: 17px; display: grid; place-items: center; border-radius: 4px; color: #a9c2de; cursor: pointer; font-size: 10.5px; }
+  .titlebar .wbtn:hover { background: rgba(255,255,255,.14); color: #fff; }
+  .winbody { flex: 1; min-height: 0; overflow: auto; position: relative; background: #0d1626; }
+  .taskbar { height: 34px; flex: none; display: flex; align-items: center; gap: 5px; padding: 0 7px; background: rgba(10,18,32,.94); border-top: 1px solid rgba(110,170,240,.25); z-index: 5; }
+  .sys.nested .taskbar { height: 26px; }
+  .startbtn { border: 1px solid rgba(255,205,130,.5); background: linear-gradient(135deg, #ffb85c, #ff8a5c); color: #1b0f06; font-weight: 700; border-radius: 7px; padding: 3px 9px; font-size: 11px; cursor: pointer; flex: none; }
+  .taskitem { padding: 3px 8px; border-radius: 6px; background: rgba(60,100,150,.35); border: 1px solid rgba(120,180,255,.22); color: #cfe4ff; font-size: 10px; cursor: pointer; max-width: 105px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .taskitem:hover { border-color: #ffcf8a; }
+  .tray { margin-left: auto; display: flex; align-items: center; gap: 7px; flex: none; color: #9fc0e4; font-size: 10px; }
+  .tray .clock { font-family: ui-monospace, Consolas, monospace; color: #dbeaff; }
+  .depthbadge { padding: 1px 6px; border-radius: 99px; background: rgba(255,205,130,.15); border: 1px solid rgba(255,205,130,.4); color: #ffd9a0; font-size: 9px; flex: none; }
+  .startmenu { position: absolute; left: 8px; bottom: 38px; width: 170px; background: rgba(14,24,42,.98); border: 1px solid rgba(120,180,255,.35); border-radius: 10px; padding: 6px; z-index: 20; display: none; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+  .startmenu.on { display: block; }
+  .sys.nested .startmenu { bottom: 30px; }
+  .mi { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 6px; cursor: pointer; color: #d5e7fb; font-size: 11px; }
+  .mi:hover { background: rgba(120,180,255,.16); }
+  .apps { padding: 9px; display: flex; flex-direction: column; gap: 7px; height: 100%; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: none; }
+  .btn { border: 1px solid rgba(120,180,255,.35); background: rgba(26,44,72,.95); color: #d8ebff; border-radius: 7px; padding: 4px 8px; font-size: 10.5px; cursor: pointer; }
+  .btn:hover { border-color: #ffcf8a; color: #fff; }
+  .btn.primary { background: linear-gradient(135deg, #ffb85c, #ff8a5c); border-color: #ffc074; color: #1b0f06; font-weight: 700; }
+  .btn.danger { border-color: rgba(255,120,120,.5); color: #ffb3b3; }
+  input, textarea, select { background: #0a1220; border: 1px solid #2a3c58; color: #d6e8ff; border-radius: 5px; padding: 4px 6px; font: 11px ui-monospace, Consolas, "Microsoft YaHei", monospace; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: #ffcf8a; }
+  textarea { width: 100%; resize: none; }
+  .sheet { border-collapse: collapse; width: 100%; font-family: ui-monospace, Consolas, "Microsoft YaHei", monospace; table-layout: fixed; }
+  .sheet th { background: #16263e; color: #9fc4ea; font-weight: 600; font-size: 10px; padding: 4px 3px; border: 1px solid #263a56; text-align: center; }
+  .sheet td { border: 1px solid #22344c; padding: 0; }
+  .sheet input { width: 100%; border: 0; border-radius: 0; background: transparent; padding: 5px 5px; font-size: 10.5px; color: #e2eeff; }
+  .sheet input.calc { color: #8fe3b0; }
+  .sheet input.err { color: #ff8a8a; }
+  .sheet input:focus { background: #15263f; box-shadow: 0 0 0 1px #ffcf8a inset; }
+  .log { font-family: ui-monospace, Consolas, monospace; font-size: 10px; color: #9fc0e4; white-space: pre-wrap; line-height: 1.65; overflow: auto; flex: 1; }
+  .list { display: flex; flex-direction: column; gap: 2px; }
+  .li { display: flex; align-items: center; gap: 8px; padding: 5px 7px; border-radius: 6px; }
+  .li:hover { background: rgba(120,180,255,.1); }
+  .li .nm { flex: 1; }
+  .li .meta { color: #7f9cc0; font-size: 10px; }
+  .small { font-size: 10px; color: #84a0c2; line-height: 1.6; flex: none; }
+  .toast { position: fixed; left: 50%; bottom: 52px; transform: translateX(-50%); background: rgba(16,28,48,.95); border: 1px solid rgba(255,205,130,.5); color: #ffe1b0; padding: 6px 14px; border-radius: 99px; font-size: 11px; z-index: 9999; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.on { opacity: 1; }
+  .hintbar { position: fixed; right: 14px; top: 10px; z-index: 9000; color: #9fc0e4; font-size: 10.5px; background: rgba(10,18,32,.6); padding: 5px 12px; border-radius: 99px; border: 1px solid rgba(120,180,255,.22); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="toast" id="toast"></div>
+<div class="hintbar">汐域 OS · 嵌套桌面 · 双击图标或点左下角菜单打开应用</div>
+<script>
+(function () {
+  "use strict";
+  var MAX_DEPTH = 4, rootEl = document.getElementById("root"), systems = [], uid = 0;
+  var wallpapers = [
+    "radial-gradient(900px 500px at 75% 15%, #2c4f86 0%, #12233f 45%, #070d18 100%)",
+    "radial-gradient(800px 500px at 25% 20%, #4a3a7a 0%, #1c2148 48%, #080b18 100%)",
+    "radial-gradient(800px 520px at 70% 80%, #1d5a5e 0%, #0f2c3c 50%, #060d16 100%)",
+    "radial-gradient(800px 520px at 30% 25%, #6a4030 0%, #2a2036 50%, #0b0a14 100%)",
+    "radial-gradient(800px 520px at 60% 20%, #3c4a68 0%, #172033 50%, #070a12 100%)"
+  ];
+  function toast(msg) { var t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast._tm); toast._tm = setTimeout(function () { t.classList.remove("on"); }, 1700); }
+
+  // ============ spreadsheet shared data ============
+  var sheetRaw = [
+    ["月份", "订单", "客单价", "收入", "备注"],
+    ["1月", "120", "45", "=B2*C2", "开学季"],
+    ["2月", "98", "46", "=B3*C3", ""],
+    ["3月", "142", "48", "=B4*C4", "上新"],
+    ["4月", "160", "47", "=B5*C5", ""],
+    ["5月", "138", "50", "=B6*C6", "促销"],
+    ["6月", "176", "52", "=B7*C7", "旺季"],
+    ["合计", "=SUM(B2:B7)", "=AVG(C2:C7)", "=SUM(D2:D7)", ""]
+  ];
+  var ROWS = 8, COLS = 5, sheetCache = {};
+  function colName(c) { return "ABCDEFGH"[c]; }
+  function parseRef(ref) { var m = /^([A-E])([1-8])$/.exec(ref); if (!m) return null; return { r: Number(m[2]) - 1, c: m[1].charCodeAt(0) - 65 }; }
+  function evalCell(r, c, seen, cache) {
+    var key = r + "," + c; if (cache && cache[key] !== undefined) return cache[key];
+    if (!seen) seen = {};
+    if (seen[key]) throw "#CIRC!";
+    seen[key] = true;
+    try {
+      var raw = (sheetRaw[r] && sheetRaw[r][c] !== undefined) ? String(sheetRaw[r][c]) : "";
+      var val;
+      if (raw.charAt(0) === "=") {
+        var expr = raw.slice(1).trim();
+        var fn = /^(SUM|AVG|MIN|MAX)\(([A-E][1-8]):([A-E][1-8])\)$/i.exec(expr);
+        if (fn) {
+          var a = parseRef(fn[2]), b = parseRef(fn[3]); if (!a || !b) throw "#REF!";
+          var vals = [];
+          for (var rr = Math.min(a.r, b.r); rr <= Math.max(a.r, b.r); rr++) for (var cc = Math.min(a.c, b.c); cc <= Math.max(a.c, b.c); cc++) { var n = Number(evalCell(rr, cc, seen, cache)); if (!isFinite(n)) throw "#VALUE!"; vals.push(n); }
+          if (!vals.length) throw "#DIV/0!";
+          var op = fn[1].toUpperCase(), sum = vals.reduce(function (x, y) { return x + y; }, 0);
+          val = op === "SUM" ? sum : op === "AVG" ? sum / vals.length : op === "MIN" ? Math.min.apply(null, vals) : Math.max.apply(null, vals);
+        } else { val = evalArith(expr, r, c, seen, cache); }
+      } else { val = raw.trim() === "" ? "" : (isFinite(Number(raw)) ? Number(raw) : raw); }
+      if (cache) cache[key] = val;
+      delete seen[key];
+      return val;
+    } catch (e) { delete seen[key]; if (typeof e === "string") throw e; throw "#ERROR!"; }
+  }
+  function evalArith(expr, r, c, seen, cache) {
+    var toks = expr.match(/([A-E][1-8])|(\d+(?:\.\d+)?)|([+\-*/().])/gi); if (!toks) throw "#ERROR!";
+    var pos = 0;
+    function peek() { return toks[pos]; }
+    function next() { return toks[pos++]; }
+    function primary() {
+      var t = next(); if (t === undefined) throw "#ERROR!";
+      if (t === "(") { var v = addsub(); if (next() !== ")") throw "#ERROR!"; return v; }
+      if (t === "-") return -primary();
+      if (t === "+") return primary();
+      if (/^[A-E][1-8]$/i.test(t)) { var ref = parseRef(t.toUpperCase()); return Number(evalCell(ref.r, ref.c, seen, cache)); }
+      var n = Number(t); if (isNaN(n)) throw "#ERROR!"; return n;
+    }
+    function muldiv() { var v = primary(); while (peek() === "*" || peek() === "/") { var op = next(); var b = primary(); if (op === "/") { if (b === 0) throw "#DIV/0!"; v = v / b; } else v = v * b; } return v; }
+    function addsub() { var v = muldiv(); while (peek() === "+" || peek() === "-") { var op = next(); var b = muldiv(); v = op === "+" ? v + b : v - b; } return v; }
+    var out = addsub(); if (pos < toks.length) throw "#ERROR!"; return out;
+  }
+  function sheetDisplay(r, c) { try { var v = evalCell(r, c, null, sheetCache); if (typeof v === "number") return (Math.round(v * 100) / 100).toLocaleString("zh-CN"); return String(v); } catch (e) { return String(e); } }
+  function sheetNumber(r, c) { try { var v = evalCell(r, c, null, sheetCache); var n = Number(v); return isFinite(n) ? n : 0; } catch (e) { return 0; } }
+  function invalidateSheet() { sheetCache = {}; }
+
+  // ============ window manager ============
+  function openWindow(sys, opts) {
+    var desk = sys.desk, win = { id: ++uid, sys: sys, title: opts.title || "窗口", app: opts.app || "", closed: false, min: false, max: false, icon: opts.icon || "▣" };
+    var el = document.createElement("div"); el.className = "win";
+    var w = opts.w || 420, h = opts.h || 300, dw = desk.clientWidth || 1200, dh = desk.clientHeight || 600;
+    var x = opts.x !== undefined ? opts.x : 40 + (sys.windows.length % 6) * 26, y = opts.y !== undefined ? opts.y : 30 + (sys.windows.length % 6) * 24;
+    el.style.width = Math.min(w, Math.max(200, dw - x - 6)) + "px"; el.style.height = Math.min(h, Math.max(110, dh - y - 6)) + "px"; el.style.left = x + "px"; el.style.top = y + "px";
+    el.innerHTML = '<div class="titlebar"><span class="dot"></span><span class="ttl">' + win.icon + " " + win.title + '</span><span class="wbtn" data-a="min">—</span><span class="wbtn" data-a="max">▢</span><span class="wbtn" data-a="close">✕</span></div><div class="winbody"></div>';
+    desk.appendChild(el); win.el = el; win.body = el.querySelector(".winbody"); sys.windows.push(win);
+    if (opts.contentEl) { win.body.appendChild(opts.contentEl); opts.contentEl.style.width = "100%"; opts.contentEl.style.height = "100%"; }
+    if (typeof opts.html === "string") win.body.innerHTML = opts.html;
+    el.querySelector(".titlebar").addEventListener("pointerdown", function (e) {
+      if (e.target.classList.contains("wbtn")) return;
+      focusWindow(sys, win); if (win.max) return;
+      var sx = e.clientX, sy = e.clientY, ox = el.offsetLeft, oy = el.offsetTop;
+      function mv(ev) { var nx = Math.max(-el.offsetWidth + 80, Math.min(desk.clientWidth - 60, ox + ev.clientX - sx)); var ny = Math.max(0, Math.min(desk.clientHeight - 40, oy + ev.clientY - sy)); el.style.left = nx + "px"; el.style.top = ny + "px"; }
+      function up() { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); }
+      window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); e.preventDefault();
+    });
+    el.addEventListener("pointerdown", function () { focusWindow(sys, win); });
+    el.querySelectorAll(".wbtn").forEach(function (b) {
+      b.addEventListener("click", function (e) {
+        e.stopPropagation(); var a = b.dataset.a;
+        if (a === "close") closeWindow(win);
+        else if (a === "min") { win.min = !win.min; el.classList.toggle("min", win.min); renderTaskbar(sys); }
+        else if (a === "max") { win.max = !win.max; el.classList.toggle("max", win.max); }
+      });
+    });
+    focusWindow(sys, win); renderTaskbar(sys);
+    return win;
+  }
+  function focusWindow(sys, win) { sys.windows.forEach(function (w) { w.el.classList.remove("active"); }); win.el.classList.add("active"); sys.z = (sys.z || 10) + 1; win.el.style.zIndex = sys.z; }
+  function closeWindow(win) {
+    if (win.closed) return; win.closed = true;
+    if (win.childSys) destroySystem(win.childSys);
+    if (win.el.parentNode) win.el.parentNode.removeChild(win.el);
+    var sys = win.sys; sys.windows = sys.windows.filter(function (w) { return w !== win; }); renderTaskbar(sys);
+    if (typeof win.onClose === "function") win.onClose();
+  }
+  function destroySystem(sys) { sys.alive = false; sys.windows.slice().forEach(function (w) { if (w.childSys) destroySystem(w.childSys); w.closed = true; if (w.el && w.el.parentNode) w.el.parentNode.removeChild(w.el); }); sys.windows = []; sys.children.forEach(function (c) { if (c.alive) destroySystem(c); }); }
+  function renderTaskbar(sys) {
+    if (sys.taskEl) {
+      sys.taskEl.innerHTML = "";
+      sys.windows.forEach(function (w) {
+        var d = document.createElement("div"); d.className = "taskitem"; d.textContent = w.icon + " " + w.title;
+        d.addEventListener("click", function () { if (w.min) { w.min = false; w.el.classList.remove("min"); } focusWindow(sys, w); renderTaskbar(sys); });
+        sys.taskEl.appendChild(d);
+      });
+    }
+  }
+  function sysAlive(sys) { var s = sys; while (s) { if (!s.alive) return false; s = s.parent; } return true; }
+
+  // ============ apps ============
+  function appSheet(sys, win) {
+    win.body.innerHTML = '<div class="apps"><div class="bar"><b>季度经营表</b><span class="small">=A1+B1 · =SUM(A1:A5) · =AVG/MIN/MAX</span><button class="btn" id="calcBtn">重新计算</button></div><div style="overflow:auto"><table class="sheet" id="sheetTbl"></table></div><div class="small">绿色为公式值；改数字后自动重算，可被「图表工作台」读取。</div></div>';
+    var tbl = win.body.querySelector("#sheetTbl");
+    function render() {
+      invalidateSheet();
+      var h = '<tr><th style="width:30px"></th>'; for (var c = 0; c < COLS; c++) h += "<th>" + "ABCDE"[c] + "</th>"; h += "</tr>";
+      for (var r = 0; r < ROWS; r++) {
+        h += '<tr><th style="width:30px">' + (r + 1) + "</th>";
+        for (var c2 = 0; c2 < COLS; c2++) {
+          var raw = sheetRaw[r][c2] === undefined ? "" : sheetRaw[r][c2], isF = String(raw).charAt(0) === "=", disp = isF ? sheetDisplay(r, c2) : raw, err = isF && disp.charAt(0) === "#";
+          h += '<td><input data-r="' + r + '" data-c="' + c2 + '" class="' + (isF ? "calc" : "") + (err ? " err" : "") + '" value="' + String(disp).replace(/"/g, "&quot;") + '" title="' + (isF ? String(raw).replace(/"/g, "&quot;") : "") + '"></td>';
+        }
+        h += "</tr>";
+      }
+      tbl.innerHTML = h;
+      tbl.querySelectorAll("input").forEach(function (inp) {
+        inp.addEventListener("focus", function () { var r = Number(inp.dataset.r), c = Number(inp.dataset.c); inp.value = (sheetRaw[r][c] === undefined ? "" : sheetRaw[r][c]); inp.select(); });
+        inp.addEventListener("blur", render);
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") inp.blur(); });
+      });
+    }
+    render();
+    win.body.querySelector("#calcBtn").addEventListener("click", function () { render(); toast("已重新计算 8×5 表格"); });
+  }
+  function drawChart(canvas, col) {
+    var g = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+    g.fillStyle = "#0b1526"; g.fillRect(0, 0, W, H);
+    var vals = [], labels = [];
+    for (var r = 1; r <= 6; r++) { labels.push(String(sheetRaw[r][0] || (r + "月"))); vals.push(sheetNumber(r, col)); }
+    var mx = Math.max.apply(null, vals.concat([1]));
+    g.strokeStyle = "rgba(120,170,240,.18)"; g.lineWidth = 1;
+    for (var i = 0; i <= 4; i++) { var y = 34 + i * (H - 82) / 4; g.beginPath(); g.moveTo(42, y); g.lineTo(W - 14, y); g.stroke(); g.fillStyle = "#6d8aae"; g.font = "9px ui-monospace, monospace"; g.textAlign = "right"; g.fillText(Math.round(mx * (4 - i) / 4).toLocaleString("zh-CN"), 38, y + 3); }
+    var bw = (W - 66) / 6, sum = 0;
+    g.textAlign = "center";
+    vals.forEach(function (v, idx) {
+      sum += v;
+      var x = 48 + idx * bw, bh = Math.max(2, v / mx * (H - 92)), y2 = H - 44 - bh;
+      var gr = g.createLinearGradient(0, y2, 0, H - 44); gr.addColorStop(0, "#7fe6ff"); gr.addColorStop(1, "rgba(80,140,255,.25)");
+      g.fillStyle = gr; g.beginPath(); g.roundRect(x + bw * 0.16, y2, bw * 0.68, bh, 4); g.fill();
+      g.fillStyle = "#cfe6ff"; g.font = "9px ui-monospace, monospace"; g.fillText(Math.round(v).toLocaleString("zh-CN"), x + bw / 2, y2 - 5);
+      g.fillStyle = "#86a4c8"; g.font = '10px "Microsoft YaHei", sans-serif'; g.fillText(labels[idx], x + bw / 2, H - 26);
+    });
+    g.strokeStyle = "#ffd166"; g.lineWidth = 2; g.beginPath();
+    vals.forEach(function (v, idx) { var x = 48 + idx * bw + bw / 2, y = H - 44 - v / mx * (H - 92); if (idx === 0) g.moveTo(x, y); else g.lineTo(x, y); }); g.stroke();
+    vals.forEach(function (v, idx) { var x = 48 + idx * bw + bw / 2, y = H - 44 - v / mx * (H - 92); g.fillStyle = "#fff1c9"; g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); });
+    g.textAlign = "left"; g.fillStyle = "#8fb0d6"; g.font = "10px ui-monospace, monospace"; g.fillText("列 " + colName(col) + " · 合计 " + Math.round(sum).toLocaleString("zh-CN"), 14, 18);
+  }
+  function appChart(sys, win) {
+    win.body.innerHTML = '<div class="apps"><div class="bar">列 <select id="chCol"><option value="3">D 收入</option><option value="1">B 订单</option><option value="2">C 客单价</option></select><button class="btn" id="chRefresh">刷新</button><button class="btn" id="chSend">投送到根桌面</button></div><canvas id="chCv" width="480" height="270" style="width:100%;flex:1;min-height:100px;background:#0b1526;border-radius:8px;border:1px solid #22344c"></canvas><div class="small">读取根系统共享工作表；「投送」把图表快照送到根桌面窗口。</div></div>';
+    var cv = win.body.querySelector("#chCv"), sel = win.body.querySelector("#chCol");
+    function redraw() { drawChart(cv, Number(sel.value)); }
+    sel.addEventListener("change", redraw);
+    win.body.querySelector("#chRefresh").addEventListener("click", function () { invalidateSheet(); redraw(); });
+    win.body.querySelector("#chSend").addEventListener("click", function () { sendToRoot(sys, "投送 · 图表快照", cv.toDataURL("image/png"), "图表工作台"); });
+    redraw();
+    var tm = setInterval(function () { if (win.closed || !sysAlive(sys)) { clearInterval(tm); return; } invalidateSheet(); redraw(); }, 1500); win.onClose = function () { clearInterval(tm); };
+  }
+  function sendToRoot(sys, title, dataUrl, from) {
+    var root = systems[0]; if (!root || !root.alive) return;
+    var w = openWindow(root, { title: title, icon: "⇩", w: 460, h: 330, x: 520 + (root.windows.length % 4) * 26, y: 40 + (root.windows.length % 4) * 22, app: "deliver" });
+    w.body.innerHTML = '<div style="padding:10px;display:flex;flex-direction:column;gap:8px;height:100%"><div class="small">来源：' + sys.name + " · " + from + '（跨层投送）</div><img src="' + dataUrl + '" style="flex:1;min-height:0;object-fit:contain;background:#08111f;border-radius:6px;border:1px solid #22344c"></div>';
+    toast("已投送到根系统 · " + title);
+  }
+  function appFiles(sys, win) {
+    function render() {
+      var kids = Object.keys(sys.vfs.children["子系统"].children);
+      var h = '<div class="apps"><div class="bar"><b>文件管理器</b><span class="small">' + sys.path + '</span><button class="btn" id="fsNew">新建文本</button></div><div class="list">';
+      h += '<div class="li"><span>📁</span><span class="nm">系统</span><span class="meta">' + Object.keys(sys.vfs.children["系统"].children).join(" · ") + "</span></div>";
+      h += '<div class="li"><span>📁</span><span class="nm">文档</span><span class="meta">' + Object.keys(sys.vfs.children["文档"].children).join(" · ") + "</span></div>";
+      if (kids.length) h += '<div class="li"><span>📁</span><span class="nm">子系统</span><span class="meta">' + kids.join(" · ") + "</span></div>";
+      h += '</div><div class="small">每个系统独立维护虚拟文件系统；编辑「内核.程序」并重启内核可重新装载本系统。</div></div>';
+      win.body.innerHTML = h;
+      win.body.querySelector("#fsNew").addEventListener("click", function () { var nm = "便签_" + (Object.keys(sys.vfs.children["文档"].children).length + 1) + ".txt"; sys.vfs.children["文档"].children[nm] = "这是 " + sys.name + " 的新便签。"; render(); toast("已新建 " + nm); });
+    }
+    render();
+  }
+  function appKernel(sys, win) {
+    var key = "内核.程序";
+    win.body.innerHTML = '<div class="apps"><div class="bar"><b>内核程序 · ' + sys.name + '</b><button class="btn" id="kSave">保存</button><button class="btn" id="kReboot">重启内核</button></div><textarea id="kCode" style="flex:1;min-height:120px" spellcheck="false"></textarea><div class="small">重启内核会关闭本系统全部窗口并重新装载，子系统随之停止。</div></div>';
+    var ta = win.body.querySelector("#kCode"); ta.value = sys.vfs.children["系统"].children[key];
+    win.body.querySelector("#kSave").addEventListener("click", function () { sys.vfs.children["系统"].children[key] = ta.value; toast("内核已保存"); });
+    win.body.querySelector("#kReboot").addEventListener("click", function () { sys.vfs.children["系统"].children[key] = ta.value; rebootSystem(sys); toast(sys.name + " 内核已重启"); });
+  }
+  function rebootSystem(sys) {
+    sys.windows.slice().forEach(function (w) { if (w.childSys) destroySystem(w.childSys); if (w.el && w.el.parentNode) w.el.parentNode.removeChild(w.el); w.closed = true; });
+    sys.windows = []; renderTaskbar(sys);
+    setTimeout(function () { if (!sysAlive(sys)) return; defaultApps(sys); }, 250);
+  }
+  function appBrowser(sys, win) {
+    win.body.innerHTML = '<div class="apps"><div class="bar"><b>浏览器</b><input id="urlBar" style="flex:1" value="https://example.com"><button class="btn" id="goBtn">打开</button></div><iframe id="fr" src="https://example.com" style="flex:1;min-height:120px;width:100%;border:1px solid #22344c;border-radius:6px;background:#fff"></iframe><div class="small">真实外部网页受站点 X-Frame-Options 限制；可换成允许嵌入的页面。</div></div>';
+    var f2 = win.body.querySelector("#fr"); win.body.querySelector("#goBtn").addEventListener("click", function () { var u = win.body.querySelector("#urlBar").value.trim(); if (!/^https?:\/\//.test(u)) u = "https://" + u; f2.src = u; });
+  }
+  function appTaskMgr(sys, win) {
+    function render() {
+      var rows = "";
+      sys.children.forEach(function (ch) { rows += '<div class="li"><span>◈</span><span class="nm">' + ch.name + ' <span class="meta">子系统 · L' + ch.depth + '</span></span><span class="meta">' + (ch.alive ? "运行中" : "已停止") + "</span></div>"; });
+      sys.windows.forEach(function (w) { rows += '<div class="li"><span>▣</span><span class="nm">' + w.title + ' <span class="meta">' + w.app + '</span></span><span class="meta">' + (w.min ? "已最小化" : "运行中") + "</span></div>"; });
+      win.body.innerHTML = '<div class="apps"><div class="bar"><b>' + sys.name + ' · 进程与配额</b><button class="btn" id="tmRef">刷新</button></div><div class="list">' + rows + '</div><div class="small">父系统暂停或结束会作用于整棵子树（示意）；错误只影响所属子系统。</div></div>';
+      win.body.querySelector("#tmRef").addEventListener("click", render);
+    }
+    render();
+  }
+  function makeHeli(container, sys, hostWin) {
+    var wrap = document.createElement("div"); wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;padding:8px;height:100%";
+    wrap.innerHTML = '<div class="bar"><b>直升机播放器</b><span class="small" data-role="state">待机</span></div><canvas width="480" height="270" style="width:100%;flex:1;min-height:80px;background:#0a1424;border-radius:8px;border:1px solid #22344c"></canvas><div class="bar"><button class="btn primary" data-cmd="takeoff">起飞</button><button class="btn" data-cmd="hover">悬停</button><button class="btn" data-cmd="fly">巡航</button><button class="btn" data-cmd="fire">发射</button><button class="btn danger" data-cmd="crash">坠地</button><button class="btn" data-cmd="reset">重播</button><button class="btn" data-cmd="send">投送</button></div><div class="small">紫色机身/黄色座舱 · 主旋翼/尾桨/起落架 · 状态影响姿态与烟雾；可被「飞行排演」调用。</div>';
+    container.appendChild(wrap);
+    var cv = wrap.querySelector("canvas"), g = cv.getContext("2d"), stateEl = wrap.querySelector("[data-role=state]");
+    var st = { mode: "landed", t: 0, x: 0, y: 0, tilt: 0, rotor: 0, fireT: 0, smoke: [], crashT: -1 };
+    function setMode(m) { if (m === "reset") { st.mode = "landed"; st.t = 0; st.x = 0; st.y = 0; st.tilt = 0; st.crashT = -1; st.smoke = []; return; } if (m === "crash") { st.crashT = 0; st.mode = "crash"; } else if (m === "fire") { st.fireT = 0.45; } else if (m === "takeoff") { st.mode = "takeoff"; st.t = 0; st.crashT = -1; } else { st.mode = m; st.t = 0; } }
+    wrap.querySelectorAll("[data-cmd]").forEach(function (b) {
+      b.addEventListener("click", function () { var c = b.dataset.cmd; if (c === "send") { sendToRoot(sys, "投送 · 直升机画面", cv.toDataURL("image/png"), "直升机播放器"); return; } setMode(c); toast("直升机：" + b.textContent); });
+    });
+    var last = performance.now(), raf = 0, dead = false;
+    function draw(dt) {
+      st.t += dt; st.rotor += dt * (st.mode === "landed" ? 3 : st.mode === "crash" ? 1.5 : 26);
+      if (st.mode === "takeoff") { st.y = Math.min(1, st.y + dt * 0.7); if (st.y >= 1) { st.mode = "hover"; st.t = 0; } }
+      else if (st.mode === "hover") { st.x = Math.sin(st.t * 0.8) * 0.15; }
+      else if (st.mode === "fly") { st.x = Math.sin(st.t * 0.9) * 0.8; st.y = 0.75 + Math.sin(st.t * 1.3) * 0.1; }
+      else if (st.mode === "landed") { st.y += (0 - st.y) * dt * 2; }
+      else if (st.mode === "crash") { st.crashT += dt; st.y = Math.max(0, st.y - dt * 2.2); st.tilt = Math.min(0.55, st.tilt + dt * 1.2); if (Math.random() < dt * 20) st.smoke.push({ x: (Math.random() - 0.5) * 0.3, y: st.y + 0.25, r: 0.05 + Math.random() * 0.08, life: 1.2 + Math.random(), vx: (Math.random() - 0.5) * 0.3, vy: 0.25 + Math.random() * 0.3 }); }
+      if (st.fireT > 0) st.fireT -= dt;
+      if (st.mode !== "crash") st.tilt *= Math.pow(0.02, dt);
+      for (var i = st.smoke.length - 1; i >= 0; i--) { var s = st.smoke[i]; s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.r += dt * 0.06; if (s.life <= 0) st.smoke.splice(i, 1); }
+      stateEl.textContent = { landed: "待机", takeoff: "起飞中", hover: "悬停", fly: "巡航", crash: "坠地" }[st.mode] || st.mode;
+      var W = cv.width, H = cv.height;
+      var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#0b1c36"); bg.addColorStop(0.55, "#18365a"); bg.addColorStop(1, "#0a1524"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = "rgba(120,190,255,.08)"; for (var l = 0; l < 6; l++) g.fillRect(0, 60 + l * 30, W, 1);
+      var gx = W / 2 - st.x * W * 0.34, gy = H * 0.82;
+      g.fillStyle = "#152c46"; g.beginPath(); g.ellipse(gx, gy, 235, 28, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(255,205,130,.5)"; g.lineWidth = 2; g.setLineDash([8, 8]); g.beginPath(); g.ellipse(gx, gy, 140, 16, 0, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+      st.smoke.forEach(function (s) { g.globalAlpha = Math.max(0, Math.min(0.5, s.life * 0.4)); g.fillStyle = "#9aa7b8"; g.beginPath(); g.arc(W / 2 + s.x * W * 0.4, gy - s.y * H * 0.55, s.r * 180, 0, Math.PI * 2); g.fill(); });
+      g.globalAlpha = 1;
+      var hx = W / 2 - st.x * W * 0.12, hy = gy - 36 - st.y * H * 0.42;
+      g.save(); g.translate(hx, hy); g.rotate(st.tilt);
+      g.strokeStyle = "#ffd23f"; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.moveTo(-52, 46); g.lineTo(42, 46); g.moveTo(-34, 36); g.lineTo(-34, 46); g.moveTo(26, 36); g.lineTo(26, 46); g.moveTo(-60, 46); g.lineTo(-52, 46); g.moveTo(42, 46); g.lineTo(50, 46); g.stroke();
+      g.fillStyle = "#6a35a8"; g.beginPath(); g.moveTo(36, -6); g.lineTo(108, -22); g.lineTo(112, -10); g.lineTo(40, 12); g.closePath(); g.fill();
+      g.save(); g.translate(108, -16); g.rotate(st.rotor * 0.8); g.strokeStyle = "#ffd23f"; g.lineWidth = 3; g.beginPath(); g.moveTo(-13, 0); g.lineTo(13, 0); g.moveTo(0, -13); g.lineTo(0, 13); g.stroke(); g.restore();
+      var fg2 = g.createLinearGradient(-70, -40, 60, 30); fg2.addColorStop(0, "#9a5be0"); fg2.addColorStop(0.55, "#7336b8"); fg2.addColorStop(1, "#421b70");
+      g.fillStyle = fg2; g.beginPath(); g.ellipse(-6, 0, 74, 37, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 1.5; g.stroke();
+      var cg = g.createLinearGradient(-58, -26, -18, 10); cg.addColorStop(0, "#fff1a8"); cg.addColorStop(0.5, "#ffd23f"); cg.addColorStop(1, "#dc9a12");
+      g.fillStyle = cg; g.beginPath(); g.ellipse(-34, -8, 36, 22, -0.12, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "#5d3a08"; g.lineWidth = 2; g.beginPath(); g.ellipse(-34, -8, 36, 22, -0.12, Math.PI * 0.08, Math.PI * 0.92); g.stroke();
+      g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.ellipse(-44, -15, 15, 6, -0.3, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = "rgba(20,10,40,.45)"; g.lineWidth = 2; g.beginPath(); g.moveTo(10, -32); g.lineTo(10, 30); g.stroke();
+      g.fillStyle = "#3a2c58"; g.beginPath(); g.roundRect(28, -26, 26, 16, 5); g.fill();
+      g.fillStyle = "#c9d6e8"; g.fillRect(-9, -42, 5, 14);
+      g.save(); g.translate(-7, -44); var spin = Math.sin(st.rotor) * 0.25;
+      g.strokeStyle = "rgba(230,240,255,.85)"; g.lineWidth = 5; g.beginPath(); g.moveTo(-92 * Math.cos(spin), -92 * Math.sin(spin) * 0.22); g.lineTo(92 * Math.cos(spin), 92 * Math.sin(spin) * 0.22); g.stroke();
+      g.strokeStyle = "rgba(200,220,250,.5)"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -8); g.lineTo(0, 8); g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 0, 96, 10, 0, 0, Math.PI * 2); g.stroke(); g.restore();
+      if (st.fireT > 0) { g.fillStyle = "rgba(255,220,120," + Math.min(1, st.fireT * 4) + ")"; g.beginPath(); g.moveTo(-70, 10); g.lineTo(-128, 16); g.lineTo(-74, 22); g.closePath(); g.fill(); }
+      g.restore();
+      g.fillStyle = "rgba(170,205,240,.75)"; g.font = "10px ui-monospace, monospace"; g.textAlign = "left"; g.fillText("HELI SIM // " + st.mode.toUpperCase() + " // rotor " + Math.round(st.rotor % 1000), 12, H - 10);
+    }
+    function loop(now) {
+      if (dead || hostWin.closed || !sysAlive(sys)) { dead = true; return; }
+      raf = requestAnimationFrame(loop);
+      var dt = Math.min((now - last) / 1000, 0.05); last = now; draw(dt);
+    }
+    last = performance.now(); raf = requestAnimationFrame(loop);
+    return { setMode: setMode, state: function () { return st.mode; }, destroy: function () { dead = true; cancelAnimationFrame(raf); }, canvas: cv, hostWin: hostWin };
+  }
+  function appHeli(sys, win) {
+    win.body.innerHTML = ""; var heli = makeHeli(win.body, sys, win); sys.heli = heli; win.onClose = function () { heli.destroy(); if (sys.heli === heli) sys.heli = null; };
+  }
+  function appRehearsal(sys, win) {
+    win.body.innerHTML = '<div class="apps"><div class="bar"><b>飞行排演</b><span class="small">分号分隔：起飞;悬停;巡航;发射;坠地</span></div><textarea id="seq" style="height:48px">起飞; 悬停; 巡航; 发射; 悬停; 坠地; 重播</textarea><div class="bar"><button class="btn primary" id="runSeq">运行排演</button><button class="btn" id="stopSeq">停止</button></div><div class="log" id="seqLog">等待运行…</div><div class="small">排演驱动同一系统的直升机播放器（没有就自动打开），父子系统状态一起生效。</div></div>';
+    var logEl = win.body.querySelector("#seqLog"), timer = null;
+    win.body.querySelector("#runSeq").addEventListener("click", function () {
+      var steps = win.body.querySelector("#seq").value.split(/[;；\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+      if (timer) clearInterval(timer);
+      var idx = 0; logEl.textContent = "";
+      function log(s) { logEl.textContent += s + "\n"; }
+      if (!sys.heli) { var hw = openWindow(sys, { title: "直升机播放器", icon: "🚁", w: 480, h: 360, app: "heli", x: 30, y: 40 }); hw.icon = "🚁"; appHeli(sys, hw); }
+      timer = setInterval(function () {
+        if (win.closed || !sysAlive(sys)) { clearInterval(timer); return; }
+        if (idx >= steps.length) { clearInterval(timer); timer = null; log("排演结束"); return; }
+        var raw = steps[idx++], map = { "起飞": "takeoff", "悬停": "hover", "巡航": "fly", "发射": "fire", "坠地": "crash", "重播": "reset", "降落": "landed" }, cmd = map[raw];
+        if (!cmd) { log("第 " + idx + " 步「" + raw + "」未知，已跳过"); return; }
+        if (!sys.heli) { log("播放器已关闭，无法执行「" + raw + "」"); return; }
+        sys.heli.setMode(cmd); log("第 " + idx + " 步：" + raw + " → " + (cmd === "takeoff" || cmd === "hover" || cmd === "fly" ? "执行中" : cmd));
+      }, 1300);
+    });
+    win.body.querySelector("#stopSeq").addEventListener("click", function () { if (timer) clearInterval(timer); timer = null; logEl.textContent += "已停止\n"; });
+    win.onClose = function () { if (timer) clearInterval(timer); };
+  }
+
+  // ============ systems ============
+  function makeVFS(name) {
+    return { children: {
+      "系统": { children: { "内核.程序": "// " + name + " 内核（伪指令）\nSYS.READY\nWHILE 1 {\n  DISPATCH next_pid\n  WAIT 16ms\n  TICK " + name + "\n}" } },
+      "文档": { children: { "日记.txt": name + " 于 2026-12-15 启动，所有窗口、进程与文件都在本系统内调度。" } },
+      "子系统": { children: {} }
+    } };
+  }
+  var APPS = {
+    sheet: { label: "电子表格", icon: "▦", title: "电子表格 · 季度经营表", size: [540, 340], fn: appSheet },
+    chart: { label: "图表工作台", icon: "📊", title: "图表工作台", size: [500, 360], fn: appChart },
+    files: { label: "文件管理器", icon: "📁", title: "文件管理器", size: [420, 260], fn: appFiles },
+    kernel: { label: "内核程序", icon: "⚙", title: "内核程序", size: [460, 310], fn: appKernel },
+    browser: { label: "浏览器", icon: "🌐", title: "浏览器", size: [560, 370], fn: appBrowser },
+    taskmgr: { label: "任务管理器", icon: "📋", title: "任务管理器", size: [400, 280], fn: appTaskMgr },
+    heli: { label: "直升机", icon: "🚁", title: "直升机播放器", size: [470, 360], fn: appHeli },
+    rehearsal: { label: "飞行排演", icon: "🎬", title: "飞行排演", size: [450, 290], fn: appRehearsal }
+  };
+  function createSystem(parentSys, container, name) {
+    var depth = parentSys ? parentSys.depth + 1 : 0;
+    if (depth > MAX_DEPTH) { toast("已达到嵌套上限（4 层）"); return null; }
+    var sys = { id: ++uid, name: name, depth: depth, parent: parentSys || null, children: [], windows: [], alive: true, z: 10, childCount: 0, path: "L" + depth + " / " + name };
+    if (parentSys) parentSys.children.push(sys);
+    sys.vfs = makeVFS(name);
+    if (parentSys) parentSys.vfs.children["子系统"].children[name] = { children: { "内核.程序": sys.vfs.children["系统"].children["内核.程序"] } };
+    var el = document.createElement("div"); el.className = "sys" + (depth ? " nested" : "");
+    el.innerHTML = '<div class="desk"><div class="icons"></div></div><div class="startmenu"></div><div class="taskbar"><button class="startbtn">✦ 汐域</button><span class="depthbadge">L' + depth + " · 深度 " + (depth + 1) + "/" + (MAX_DEPTH + 1) + '</span><div class="tasklist" style="display:flex;gap:4px;min-width:0;flex:1;overflow:hidden"></div><div class="tray"><span>' + name + '</span><span class="clock">--:--</span></div></div>';
+    container.appendChild(el);
+    sys.el = el; sys.desk = el.querySelector(".desk"); sys.desk.style.background = wallpapers[depth % wallpapers.length];
+    sys.taskEl = el.querySelector(".tasklist"); sys.startMenu = el.querySelector(".startmenu");
+    systems.push(sys);
+    var keys = depth === 0 ? ["sheet", "chart", "files", "kernel", "browser", "taskmgr"] : ["heli", "rehearsal", "chart", "files", "kernel", "taskmgr"];
+    sys.apps = keys.map(function (k) { return { key: k, label: APPS[k].label, icon: APPS[k].icon, fn: APPS[k].fn }; });
+    if (depth < MAX_DEPTH) sys.apps.push({ key: "newsub", label: "启动子系统", icon: "◈", fn: null });
+    var iconsEl = el.querySelector(".icons"), menuEl = sys.startMenu;
+    sys.apps.forEach(function (it) {
+      var ic = document.createElement("div"); ic.className = "icon"; ic.innerHTML = '<span class="ic">' + it.icon + '</span><span class="txt">' + it.label + "</span>";
+      ic.addEventListener("dblclick", function () { openApp(sys, it); });
+      iconsEl.appendChild(ic);
+      var mi = document.createElement("div"); mi.className = "mi"; mi.innerHTML = "<span>" + it.icon + "</span>" + it.label; mi.addEventListener("click", function () { menuEl.classList.remove("on"); openApp(sys, it); }); menuEl.appendChild(mi);
+    });
+    el.querySelector(".startbtn").addEventListener("click", function (e) { e.stopPropagation(); menuEl.classList.toggle("on"); });
+    sys.desk.addEventListener("pointerdown", function () { menuEl.classList.remove("on"); });
+    if (depth < MAX_DEPTH) {
+      sys.openNewSub = function () {
+        sys.childCount++; var cname = (depth === 0 ? "汐域" : name) + "·子" + sys.childCount;
+        var wrap = document.createElement("div"); wrap.style.cssText = "width:100%;height:100%;position:relative";
+        var hostWin = openWindow(sys, { title: cname + " · 子系统", icon: "◈", w: depth === 0 ? 820 : 420, h: depth === 0 ? 540 : 300, x: depth === 0 ? 450 : 60 + sys.windows.length * 14, y: depth === 0 ? 130 : 30 + sys.windows.length * 12, app: "system" });
+        hostWin.childSys = createSystem(sys, wrap, cname); hostWin.body.appendChild(wrap);
+        return hostWin.childSys;
+      };
+    }
+    updateClock(sys);
+    return sys;
+  }
+  function openApp(sys, it) {
+    if (!it) return null;
+    if (it.key === "newsub") { if (sys.openNewSub) { var ns = sys.openNewSub(); if (ns) defaultApps(ns); } return null; }
+    var meta = APPS[it.key], w = openWindow(sys, { title: meta.title, icon: it.icon, app: it.key, w: meta.size[0], h: meta.size[1], x: 100 + (sys.windows.length % 5) * 26, y: 22 + (sys.windows.length % 5) * 24 });
+    it.fn(sys, w);
+    return w;
+  }
+  function defaultApps(sys) {
+    function app(key) { return sys.apps.find(function (a) { return a.key === key; }); }
+    if (sys.depth === 0) {
+      openApp(sys, app("sheet")); openApp(sys, app("chart"));
+      var child = sys.openNewSub && sys.openNewSub();
+      if (child) {
+        var hw = openApp(child, child.apps.find(function (a) { return a.key === "heli"; }));
+        var rw = openApp(child, child.apps.find(function (a) { return a.key === "rehearsal"; }));
+        var grand = child.openNewSub && child.openNewSub();
+        if (grand) {
+          var gr = openApp(grand, grand.apps.find(function (a) { return a.key === "rehearsal"; }));
+          if (gr) { gr.el.style.left = "8px"; gr.el.style.top = "12px"; gr.el.style.width = "326px"; gr.el.style.height = "200px"; }
+        }
+      }
+    } else if (sys.depth === 1) {
+      openApp(sys, app("heli"));
+    } else {
+      openApp(sys, app("rehearsal"));
+    }
+  }
+  function updateClock(sys) { var el = sys.el.querySelector(".clock"); function tick() { if (!sys.alive) return; var d = new Date(); el.textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0"); } tick(); sys.clockTimer = setInterval(tick, 1000); }
+
+  // ============ boot ============
+  var rootSys = createSystem(null, rootEl, "汐域 OS");
+  rootSys.el.style.position = "absolute"; rootSys.el.style.inset = "0";
+  defaultApps(rootSys);
+  // arrange showcase layout after DOM layout is available
+  function layoutShowcase() {
+    var w = rootSys.windows;
+    if (w.length >= 3) {
+      w[0].el.style.left = "10px"; w[0].el.style.top = "14px"; w[0].el.style.width = "440px"; w[0].el.style.height = "330px";
+      w[1].el.style.left = "470px"; w[1].el.style.top = "14px"; w[1].el.style.width = "420px"; w[1].el.style.height = "300px";
+      w[2].el.style.left = "470px"; w[2].el.style.top = "146px"; w[2].el.style.width = "800px"; w[2].el.style.height = "530px";
+    }
+    var child = systems.find(function (s) { return s.depth === 1; });
+    if (child && child.windows.length >= 3) {
+      child.windows[0].el.style.left = "10px"; child.windows[0].el.style.top = "10px"; child.windows[0].el.style.width = "424px"; child.windows[0].el.style.height = "326px";
+      child.windows[1].el.style.left = "444px"; child.windows[1].el.style.top = "10px"; child.windows[1].el.style.width = "340px"; child.windows[1].el.style.height = "200px";
+      child.windows[2].el.style.left = "444px"; child.windows[2].el.style.top = "218px"; child.windows[2].el.style.width = "340px"; child.windows[2].el.style.height = "264px";
+    }
+    var grand = systems.find(function (s) { return s.depth === 2; });
+    if (grand && grand.windows.length >= 1) {
+      grand.windows[0].el.style.left = "8px"; grand.windows[0].el.style.top = "12px"; grand.windows[0].el.style.width = "320px"; grand.windows[0].el.style.height = "196px";
+    }
+  }
+  layoutShowcase();
+  window.__os = {
+    systems: function () { return systems.map(function (s) { return { name: s.name, depth: s.depth, windows: s.windows.length, alive: s.alive }; }); },
+    open: function (depth, key) { var targets = systems.filter(function (s) { return s.depth === depth && s.alive; }); if (!targets.length) return false; var sys = targets[targets.length - 1]; var it = sys.apps.find(function (a) { return a.key === key; }); if (!it) return false; openApp(sys, it); return true; },
+    newSub: function (depth) { var targets = systems.filter(function (s) { return s.depth === depth && s.alive; }); if (!targets.length) return false; var sys = targets[targets.length - 1]; if (!sys.openNewSub) return false; var c = sys.openNewSub(); return c ? c.name : true; },
+    sheet: function () { return sheetRaw; }, heli: function (depth) { var s = systems.find(function (x) { return x.depth === depth && x.alive; }); return s && s.heli ? s.heli.state() : null; },
+    sendChart: function (depth) { var s = systems.find(function (x) { return x.depth === depth && x.alive; }); var w = s && s.windows.find(function (x) { return x.app === "chart"; }); if (w) { var cv = w.body.querySelector("canvas"); if (cv) sendToRoot(s, "投送 · 图表快照", cv.toDataURL("image/png"), "图表工作台"); return true; } return false; }
+  };
+})();
+</script>
+</body>
+</html>
