@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>十字路口 · 信号相位与车流仿真</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1016; color: #eef2fa; font: 13px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .panel { position: fixed; left: 14px; top: 14px; width: 250px; background: rgba(14, 18, 28, 0.8); border: 1px solid rgba(255, 255, 255, 0.1);
+           border-radius: 14px; padding: 14px 16px; backdrop-filter: blur(8px); }
+  .panel h1 { margin: 0 0 2px; font-size: 16px; }
+  .panel p { margin: 0 0 10px; color: #9aa6bd; font-size: 12px; }
+  .big { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 13px; }
+  .big span:first-child { color: #9aa6bd; }
+  .big b { font: 800 22px ui-monospace, Consolas, monospace; }
+  .big b.ok { color: #6ee7a0; }
+  #phase { margin-top: 10px; padding: 8px 10px; border-radius: 9px; background: rgba(124, 92, 255, 0.2); border: 1px solid rgba(124, 92, 255, 0.45); font-weight: 700; font-size: 13px; }
+  #phase em { font-style: normal; color: #c9b8ff; }
+  #legend { position: fixed; right: 14px; bottom: 14px; background: rgba(14, 18, 28, 0.8); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px;
+            padding: 10px 14px; color: #c3ccdd; font-size: 12px; line-height: 1.8; }
+  #legend i { display: inline-block; width: 22px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel">
+  <h1>十字路口 · 俯视仿真</h1>
+  <p>双向四车道 · 守灯排队 · 礼让行人 · 救护车优先</p>
+  <div class="big"><span>通过车辆</span><b id="kPass">0</b></div>
+  <div class="big"><span>当前排队</span><b id="kQueue">0</b></div>
+  <div class="big"><span>碰撞次数</span><b id="kHit" class="ok">0</b></div>
+  <div class="big"><span>时段</span><b id="kDay" style="font-size:15px">黄昏</b></div>
+  <div id="phase">—</div>
+</div>
+<div id="legend">
+  <div><i style="background:#3ddc84"></i>绿灯 / <i style="background:#ffd050"></i>黄灯 / <i style="background:#ff5a5a"></i>红灯，每个方向之间有全红间隔</div>
+  <div><i style="background:#37c6ff"></i>左转箭头灯为专用相位；带闪灯的白色车辆是救护车，可闯红灯，其余车辆与行人让行</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ============================ 仿真核心 ============================
+  // 车辆沿预生成的路径（直线 + 圆弧）行驶，纵向运动用 intelligent driver model：
+  // 对「前车 / 停止线 / 前方行人」里最近的一个障碍保持安全间距。感知沿车辆真实路径向前采样，弯道里不会误判。
+  var CX = 600, CY = 400, FAR = 480, S_STOP = 372, DT = 1 / 60;
+  var S0 = 12, T = 0.9, A = 170, B = 230, BMAX = 700;
+  function right(h) { return [-h[1], h[0]]; }                  // 行进方向 h 的右手边
+  var HS = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };   // 键 = 行驶方向（N 表示从南侧驶来）
+  var PATHS = {};
+  function buildPath(h, inner, route) {
+    var r = right(h), d = inner ? 19 : 57, pts = [], i;       // 内侧车道左转，外侧车道直行或右转
+    function P(a, b) { return [CX - h[0] * a + r[0] * b, CY - h[1] * a + r[1] * b]; }   // 距路口中心 a，横向偏移 b
+    pts.push(P(FAR, d));
+    var vc = 0, split = 1e9;
+    if (route === 'T') pts.push(P(-FAR, d));
+    else {
+      var aa = route === 'L' ? 110 : 77;                      // 左转走大弯：进入路口更深处再起弧
+      pts.push(P(aa, d));
+      var E0 = P(aa, d), left = route === 'L', R = left ? aa + d : aa - d, h2 = left ? [-r[0], -r[1]] : r, r2 = right(h2);
+      var O = left ? [E0[0] - r[0] * R, E0[1] - r[1] * R] : [E0[0] + r[0] * R, E0[1] + r[1] * R];
+      var sg2 = left ? 1 : -1, X = [O[0] + sg2 * r2[0] * R, O[1] + sg2 * r2[1] * R];
+      var a0 = Math.atan2(E0[1] - O[1], E0[0] - O[0]), a1 = Math.atan2(X[1] - O[1], X[0] - O[0]), da = a1 - a0;
+      while (da > Math.PI) da -= 2 * Math.PI;
+      while (da < -Math.PI) da += 2 * Math.PI;
+      for (i = 1; i <= 12; i++) pts.push([O[0] + Math.cos(a0 + da * i / 12) * R, O[1] + Math.sin(a0 + da * i / 12) * R]);
+      pts.push([X[0] + h2[0] * FAR, X[1] + h2[1] * FAR]);
+      vc = left ? 125 : 58;                                   // 弯道限速
+    }
+    var cum = [0];
+    for (i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    if (route !== 'T') split = cum[1];
+    return { pts: pts, cum: cum, len: cum[cum.length - 1], vc: vc, split: split };
+  }
+  Object.keys(HS).forEach(function (k) { [true, false].forEach(function (inner) {
+    ['T', 'L', 'R'].forEach(function (route) { PATHS[k + (inner ? 'in' : 'out') + route] = buildPath(HS[k], inner, route); });
+  }); });
+  function pointAt(p, s) {
+    var i = 1;
+    while (i < p.cum.length - 1 && p.cum[i] < s) i++;
+    var a = p.pts[i - 1], b = p.pts[i], seg = Math.max(1e-6, p.cum[i] - p.cum[i - 1]), t = Math.max(0, Math.min(1, (s - p.cum[i - 1]) / seg));
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / seg, (b[1] - a[1]) / seg];
+  }
+
+  // 信号相位：直行 → 黄灯 → 全红 → 左转箭头 → 黄灯 → 全红，南北与东西轮流
+  var PHASES = [{ ax: 'NS', g: 'T', dur: 10 }, { ax: 'NS', g: 'T', y: 1, dur: 3 }, { ax: '', dur: 1.2 },
+                { ax: 'NS', g: 'L', dur: 6 }, { ax: 'NS', g: 'L', y: 1, dur: 2 }, { ax: '', dur: 1.2 },
+                { ax: 'EW', g: 'T', dur: 10 }, { ax: 'EW', g: 'T', y: 1, dur: 3 }, { ax: '', dur: 1.2 },
+                { ax: 'EW', g: 'L', dur: 6 }, { ax: 'EW', g: 'L', y: 1, dur: 2 }, { ax: '', dur: 1.2 }];
+  var pi = 0, pt = 0, preempt = false, tNow = 0;
+  function sig(axis, cls) { if (preempt) return 'R'; var p = PHASES[pi]; return p.ax === axis && p.g === cls ? (p.y ? 'Y' : 'G') : 'R'; }
+  function pedGreen(cw) { if (preempt) return false; var p = PHASES[pi]; if (p.y || !p.ax) return false; return cw < 2 ? p.ax === 'EW' : p.ax === 'NS'; }
+
+  var vehicles = [], peds = [], passed = 0, collisions = 0, hitKeys = {}, vid = 0, timers = {}, nextEmg = 14;
+  Object.keys(HS).forEach(function (k) { timers[k + 'in'] = 2 + Math.random() * 5; timers[k + 'out'] = 2 + Math.random() * 5; });
+  var CARCOLORS = ['#e5484d', '#f0a232', '#2f9a4e', '#1f6fd0', '#8e5ad6', '#e8ecf4', '#343a46', '#ffffff'];
+  function spawn(k, inner, emg) {
+    var route = inner && !emg ? 'L' : (Math.random() < 0.3 ? 'R' : 'T'), r = Math.random();
+    var t = emg ? { len: 50, wid: 20, v0: 185, name: 'ambulance' } : r < 0.7 ? { len: 44, wid: 19, v0: 125, name: 'car' } : r < 0.82 ? { len: 84, wid: 21, v0: 100, name: 'bus' } : { len: 62, wid: 22, v0: 108, name: 'truck' };
+    vehicles.push({ id: ++vid, k: k, inner: inner, route: route, path: PATHS[k + (inner ? 'in' : 'out') + route], s: 0, v: emg ? 150 : 50,
+                    len: t.len, wid: t.wid, v0: t.v0, type: t.name, color: CARCOLORS[(Math.random() * CARCOLORS.length) | 0],
+                    lat: 0, latT: 0, emg: !!emg, passed: false, x: 0, y: 0, hx: 0, hy: 0 });
+  }
+  function step(dt) {
+    tNow += dt;
+    pt += dt;
+    while (pt >= PHASES[pi].dur) { pt -= PHASES[pi].dur; pi = (pi + 1) % PHASES.length; }
+    Object.keys(HS).forEach(function (k) { [true, false].forEach(function (inner) {      // 发车
+      var key = k + (inner ? 'in' : 'out');
+      timers[key] -= dt;
+      if (timers[key] <= 0) {
+        var clear = !vehicles.some(function (v) { return v.k === k && v.inner === inner && v.s < 95; });
+        if (clear && vehicles.length < 64) { spawn(k, inner, false); timers[key] = 6.5 + Math.random() * 4; }
+        else timers[key] = 0.4;
+      }
+    }); });
+    if (tNow >= nextEmg) {
+      var ks = Object.keys(HS), k = ks[(Math.random() * 4) | 0];
+      if (!vehicles.some(function (v) { return v.k === k && !v.inner && v.s < 130; }) && !vehicles.some(function (v) { return v.emg; })) {
+        spawn(k, false, true); nextEmg = tNow + 36;
+      } else nextEmg = tNow + 0.5;
+    }
+    var emg = null;
+    vehicles.forEach(function (v) { if (v.emg) emg = v; });
+    preempt = !!(emg && emg.s > S_STOP - 300 && emg.s < 580);       // 救护车临街：路口进入全红让行
+    vehicles.forEach(function (v) {
+      var p = pointAt(v.path, v.s), hx = p[2], hy = p[3], rx = -hy, ry = hx;
+      var vT = v.v0, i, o, k2, thr = v.emg ? 20 : 22, ds = [16, 34, 52, 70, 88, 106, 124, 142], sp = [];
+      if (v.path.vc && v.path.split - v.s < v.v * v.v / (2 * B) + 30) vT = Math.min(vT, v.path.vc);   // 进弯前减速
+      for (k2 = 0; k2 < ds.length; k2++) { var q0 = pointAt(v.path, v.s + ds[k2]); sp.push(q0[0] - q0[3] * v.lat, q0[1] + q0[2] * v.lat); }
+      var mx = p[0] + rx * v.lat, my = p[1] + ry * v.lat, gap = 1e9, od, pd, g, gp;
+      for (i = 0; i < vehicles.length; i++) {                       // 前向感知：前车、并线车、救护车前方的车
+        o = vehicles[i];
+        if (o === v) continue;
+        od = Math.hypot(o.x - mx, o.y - my);
+        if (od > 170) continue;
+        for (k2 = 0; k2 < ds.length; k2++) {
+          if (Math.hypot(o.x - sp[k2 * 2], o.y - sp[k2 * 2 + 1]) < thr) {
+            g = od - o.len / 2 - v.len / 2;
+            if (g < gap) gap = g;
+            break;
+          }
+        }
+      }
+      var sg = sig(v.k === 'N' || v.k === 'S' ? 'NS' : 'EW', v.inner ? 'L' : 'T');
+      if (!v.emg && v.s < S_STOP && (sg === 'R' || (sg === 'Y' && S_STOP - v.s > v.v * v.v / (2 * B) + 8))) {   // 守灯：把停止线当作障碍
+        g = S_STOP - v.s - v.len / 2;
+        if (g < gap) gap = g;
+      }
+      for (i = 0; i < peds.length; i++) {                           // 礼让行人
+        pd = Math.hypot(peds[i].x - mx, peds[i].y - my);
+        if (pd > 170) continue;
+        for (k2 = 0; k2 < ds.length; k2++) {
+          if (Math.hypot(peds[i].x - sp[k2 * 2], peds[i].y - sp[k2 * 2 + 1]) < 26) {
+            gp = pd - v.len / 2 - 8;
+            if (gp < gap) gap = gp;
+            break;
+          }
+        }
+      }
+      if (emg && !v.emg && v.k === emg.k && v.inner === emg.inner && v.s > emg.s && v.s - emg.s < 300) v.latT = 13;   // 靠边让行
+      else if (v.emg) v.latT = -14;
+      else v.latT = 0;
+      var acc = A * (1 - Math.pow(v.v / vT, 4) - Math.pow((S0 + v.v * T) / Math.max(0.5, gap), 2));
+      acc = Math.max(-BMAX, Math.min(A, acc));
+      v.v = Math.max(0, v.v + acc * dt);
+      v.s += v.v * dt;
+      if (!v.emg && sg === 'R' && v.v < 1.5 && S_STOP - v.s - v.len / 2 < 14) v.v = 0;
+      v.lat += (v.latT - v.lat) * Math.min(1, dt * 2.5);
+      v.x = p[0] + rx * v.lat; v.y = p[1] + ry * v.lat; v.hx = hx; v.hy = hy;
+      if (!v.passed && v.s > 600) { v.passed = true; passed++; }
+    });
+    for (var i = vehicles.length - 1; i >= 0; i--) if (vehicles[i].s > vehicles[i].path.len - 8) vehicles.splice(i, 1);
+    pedStep(dt);
+    countHits();
+  }
+  var pedTimer = 0;
+  function pedStep(dt) {
+    pedTimer -= dt;
+    if (pedTimer <= 0) {
+      pedTimer = 1.3;
+      for (var c = 0; c < 4; c++) {
+        if (pedGreen(c) && PHASES[pi].dur - pt > 5.5 && Math.random() < 0.7) {
+          var dir = Math.random() < 0.5 ? 1 : -1;
+          peds.push({ cw: c, u: -95 * dir, dir: dir, x: 0, y: 0, c: ['#f2c9a0', '#c9a0f2', '#a0d4f2', '#f2a0b8'][(Math.random() * 4) | 0] });
+        }
+      }
+    }
+    for (var i = peds.length - 1; i >= 0; i--) {
+      var q = peds[i];
+      q.u += q.dir * (preempt ? 170 : 44) * dt;                    // 救护车优先时，斑马线上的行人快步离开
+      if (Math.abs(q.u) > 96) { peds.splice(i, 1); continue; }
+      q.x = q.cw < 2 ? q.u : (q.cw === 2 ? -91 : 91);
+      q.y = q.cw < 2 ? (q.cw === 0 ? -91 : 91) : q.u;
+    }
+  }
+  function circles(v) { var f = v.len * 0.28; return [[v.x + v.hx * f, v.y + v.hy * f], [v.x - v.hx * f, v.y - v.hy * f]]; }
+  function countHits() {                                            // 碰撞统计：每辆车用前后两个圆近似，同一对只计一次
+    var i, j, a, b, k, ca, cb, d;
+    for (i = 0; i < vehicles.length; i++) for (j = i + 1; j < vehicles.length; j++) {
+      ca = circles(vehicles[i]); cb = circles(vehicles[j]);
+      for (a = 0; a < 2; a++) for (b = 0; b < 2; b++) {
+        d = Math.hypot(ca[a][0] - cb[b][0], ca[a][1] - cb[b][1]);
+        if (d < (vehicles[i].wid + vehicles[j].wid) * 0.45) {
+          k = vehicles[i].id + '-' + vehicles[j].id;
+          if (!hitKeys[k]) { hitKeys[k] = 1; collisions++; }
+        }
+      }
+    }
+    for (i = 0; i < vehicles.length; i++) for (j = 0; j < peds.length; j++) {
+      ca = circles(vehicles[i]);
+      for (a = 0; a < 2; a++) {
+        d = Math.hypot(ca[a][0] - peds[j].x, ca[a][1] - peds[j].y);
+        if (d < vehicles[i].wid * 0.45 + 4) { k = 'p' + vehicles[i].id + '-' + j + '-' + peds[j].cw + '-' + Math.round(peds[j].u); if (!hitKeys[k]) { hitKeys[k] = 1; collisions++; } }
+      }
+    }
+  }
+
+  // ============================ 渲染 ============================
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var W = 0, H = 0, SC = 1, OX = 0, OY = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    SC = Math.min(W / 1200, H / 760);
+    OX = (W - 1200 * SC) / 2; OY = (H - 760 * SC) / 2;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  function rr(x, y, w, h, r) {
+    r = Math.min(r, h / 2, w / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function rng(seed) { return function () { seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var blocks = [];                                                  // 四个街区的楼房与窗户（固定随机种子）
+  (function () {
+    var r = rng(11);
+    [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sy) {
+      for (var gx = 0; gx < 2; gx++) for (var gy = 0; gy < 2; gy++) {
+        if (r() < 0.18) continue;
+        var bx = sx < 0 ? -588 + gx * 238 : 112 + gx * 238, by = sy < 0 ? -368 + gy * 128 : 112 + gy * 128;
+        var bw = 200 - r() * 70, bh = 100 - r() * 36, b = { x: bx + 6, y: by + 6, w: bw, h: bh, win: [], c: ['#d8cfbf', '#c9c2b5', '#e2d9c8', '#cfd5da'][(r() * 4) | 0] };
+        for (var wx = 10; wx < b.w - 16; wx += 20) for (var wy = 10; wy < b.h - 16; wy += 20) b.win.push([b.x + wx, b.y + wy, r() < 0.55]);
+        blocks.push(b);
+      }
+    }); });
+  })();
+  function dayFactor(t) {                                           // 黄昏 → 夜晚 → 黎明 → 白天，循环
+    t %= 200;
+    if (t < 60) return 0.6 * (1 - t / 60);
+    if (t < 90) return 0;
+    if (t < 130) return (t - 90) / 40;
+    if (t < 170) return 1;
+    return 1 - 0.4 * (t - 170) / 30;
+  }
+  function P(h, a, b) { var r = right(h); return [CX - h[0] * a + r[0] * b, CY - h[1] * a + r[1] * b]; }
+  function band(h, a0, a1, b0, b1) {                                // 以某个进口道为参照画一块矩形
+    var p1 = P(h, a0, b0), p2 = P(h, a1, b0), p3 = P(h, a1, b1), p4 = P(h, a0, b1);
+    ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.lineTo(p4[0], p4[1]); ctx.closePath(); ctx.fill();
+  }
+  function lamp(x, y, on, color) {
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = on ? color : 'rgba(20,22,28,0.85)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.stroke();
+    if (on) { ctx.shadowColor = color; ctx.shadowBlur = 12; ctx.fill(); ctx.shadowBlur = 0; }
+  }
+
+  function draw() {
+    var day = dayFactor(tNow), k = 1 - day, i, j;
+    ctx.fillStyle = '#0d1016';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(OX, OY);
+    ctx.scale(SC, SC);
+    ctx.translate(CX, CY);
+    ctx.fillStyle = '#a6cf92'; ctx.fillRect(-600, -380, 1200, 760);                  // 草地
+    blocks.forEach(function (b) { ctx.fillStyle = b.c; rr(b.x, b.y, b.w, b.h, 5); ctx.fill(); ctx.fillStyle = 'rgba(60,50,40,0.18)'; rr(b.x, b.y, b.w, 4, 2); ctx.fill(); });
+    ctx.fillStyle = '#dedbd2'; ctx.fillRect(-95, -380, 190, 760); ctx.fillRect(-600, -95, 1200, 190);   // 人行道
+    ctx.fillStyle = '#585e6a'; ctx.fillRect(-77, -380, 154, 760); ctx.fillRect(-600, -77, 1200, 154);  // 路面
+    ctx.strokeStyle = '#f2cf4a'; ctx.lineWidth = 3;                                  // 中央双黄线
+    [[-600, -112, 600, -112], [-600, 112, 600, 112]].forEach(function (l) { ctx.beginPath(); ctx.moveTo(l[0], l[1]); ctx.lineTo(l[2], l[3]); ctx.stroke(); });
+    [[-112, -380, -112, 380], [112, -380, 112, 380]].forEach(function (l) { ctx.beginPath(); ctx.moveTo(l[1], l[0]); ctx.lineTo(l[3], l[0]); ctx.stroke(); });
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([16, 16]);   // 同向车道分隔线
+    [-38, 38].forEach(function (o) {
+      ctx.beginPath(); ctx.moveTo(o, -380); ctx.lineTo(o, -112); ctx.moveTo(o, 112); ctx.lineTo(o, 380); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-380, o); ctx.lineTo(-112, o); ctx.moveTo(112, o); ctx.lineTo(380, o); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,0.82)';                                        // 斑马线
+    for (i = -70; i < 77; i += 14) { ctx.fillRect(i, -98, 8, 14); ctx.fillRect(i, 84, 8, 14); ctx.fillRect(-98, i, 14, 8); ctx.fillRect(84, i, 14, 8); }
+    Object.keys(HS).forEach(function (k) { ctx.fillStyle = '#f4f6fa'; band(HS[k], 106, 112, 8, 77); });   // 停止线
+
+    vehicles.forEach(function (v) {                                                  // 车辆
+      ctx.save();
+      ctx.translate(v.x, v.y);
+      ctx.rotate(Math.atan2(v.hy, v.hx));
+      var L = v.len, Wd = v.wid;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; rr(-L / 2 + 2, -Wd / 2 + 3, L, Wd, 5); ctx.fill();
+      ctx.fillStyle = v.emg ? '#f7f9fc' : v.type === 'bus' ? '#f0a232' : v.type === 'truck' ? '#5b8dd6' : v.color;
+      rr(-L / 2, -Wd / 2, L, Wd, 5); ctx.fill();
+      if (v.type === 'truck') { ctx.fillStyle = '#d7dde6'; rr(-L / 2 + 3, -Wd / 2 + 3, L * 0.55, Wd - 6, 3); ctx.fill(); }
+      ctx.fillStyle = 'rgba(24,36,58,0.6)';
+      rr(L * 0.02, -Wd / 2 + 3, L * 0.16, Wd - 6, 3); ctx.fill();
+      rr(-L * 0.36, -Wd / 2 + 3, L * 0.12, Wd - 6, 3); ctx.fill();
+      if (v.emg) {
+        ctx.fillStyle = '#e5484d'; ctx.fillRect(-L / 2 + 4, -Wd / 2, L - 8, 3); ctx.fillRect(-L / 2 + 4, Wd / 2 - 3, L - 8, 3);
+        ctx.fillStyle = Math.floor(tNow * 8) % 2 ? '#3dd0ff' : '#ff4d6d'; ctx.fillRect(-6, -5, 12, 10);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-3.5, -1.2, 7, 2.4); ctx.fillRect(-1.2, -3.5, 2.4, 7);
+      }
+      ctx.restore();
+    });
+    peds.forEach(function (q) {                                                      // 行人
+      ctx.beginPath(); ctx.arc(q.x, q.y, 6.5, 0, Math.PI * 2); ctx.fillStyle = q.c; ctx.fill();
+      ctx.beginPath(); ctx.arc(q.x, q.y, 3, 0, Math.PI * 2); ctx.fillStyle = '#2a2420'; ctx.fill();
+    });
+    Object.keys(HS).forEach(function (k) {                                           // 信号灯：红黄绿 + 左转箭头
+      var h = HS[k], p = P(h, 124, 104), axis = k === 'N' || k === 'S' ? 'NS' : 'EW', sg = sig(axis, 'T'), sl = sig(axis, 'L');
+      ctx.fillStyle = '#20242c'; rr(p[0] - 11, p[1] - 31, 22, 66, 6); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; rr(p[0] - 11, p[1] - 31, 22, 66, 6); ctx.stroke();
+      lamp(p[0], p[1] - 21, sg === 'R', '#ff5a5a');
+      lamp(p[0], p[1] - 7, sg === 'Y', '#ffd050');
+      lamp(p[0], p[1] + 7, sg === 'G', '#3ddc84');
+      ctx.save(); ctx.translate(p[0], p[1] + 24); ctx.rotate(Math.atan2(-h[1], -h[0]) + Math.PI / 2);
+      ctx.fillStyle = sl === 'G' ? '#3ddc84' : sl === 'Y' ? '#ffd050' : 'rgba(255,255,255,0.12)';   // 箭头指向左转方向
+      ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(-6, 0); ctx.lineTo(-2, 0); ctx.lineTo(-2, 7); ctx.lineTo(2, 7); ctx.lineTo(2, 0); ctx.lineTo(6, 0); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    });
+
+    var nk = Math.max(0, (k - 0.4) / 0.6);                                           // 夜色：黄昏偏暖，入夜偏蓝
+    ctx.fillStyle = 'rgba(' + Math.round(96 - 88 * nk) + ',' + Math.round(52 - 40 * nk) + ',' + Math.round(70 - 30 * nk) + ',' + (k * 0.6).toFixed(3) + ')';
+    ctx.fillRect(-600, -380, 1200, 760);
+    var glow = Math.max(0, (0.7 - day) / 0.7);
+    if (glow > 0.02) {
+      ctx.globalCompositeOperation = 'lighter';
+      blocks.forEach(function (b) { b.win.forEach(function (w) { if (w[2]) { ctx.fillStyle = 'rgba(255,214,140,' + (glow * 0.75).toFixed(3) + ')'; ctx.fillRect(w[0], w[1], 9, 9); } }); });
+      vehicles.forEach(function (v) {                                                // 车灯
+        var fx = v.x + v.hx * v.len / 2, fy = v.y + v.hy * v.len / 2, rx = -v.hy, ry = v.hx;
+        var g = ctx.createRadialGradient(fx, fy, 2, fx + v.hx * 40, fy + v.hy * 40, 78);
+        g.addColorStop(0, 'rgba(255,244,200,' + (glow * 0.5).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,244,200,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(fx + rx * 9, fy + ry * 9); ctx.lineTo(fx + v.hx * 78 + rx * 30, fy + v.hy * 78 + ry * 30);
+        ctx.lineTo(fx + v.hx * 78 - rx * 30, fy + v.hy * 78 - ry * 30); ctx.lineTo(fx - rx * 9, fy - ry * 9); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,70,70,' + (glow * 0.9).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(v.x - v.hx * v.len / 2 + rx * 6, v.y - v.hy * v.len / 2 + ry * 6, 2.2, 0, Math.PI * 2);
+        ctx.arc(v.x - v.hx * v.len / 2 - rx * 6, v.y - v.hy * v.len / 2 - ry * 6, 2.2, 0, Math.PI * 2); ctx.fill();
+      });
+      [[-108, -108], [108, -108], [-108, 108], [108, 108]].forEach(function (p2) {   // 路灯
+        var lg = ctx.createRadialGradient(p2[0], p2[1], 4, p2[0], p2[1], 120);
+        lg.addColorStop(0, 'rgba(255,214,150,' + (glow * 0.55).toFixed(3) + ')'); lg.addColorStop(1, 'rgba(255,214,150,0)');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(p2[0], p2[1], 120, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.restore();
+    hud(day);
+  }
+  var lastHud = 0, names = { T: '直行', L: '左转箭头' };
+  function hud(day) {
+    var q = vehicles.filter(function (v) { return v.v < 4 && v.s < S_STOP; }), lanes = {}, longest = 0;
+    q.forEach(function (v) { var key = v.k + (v.inner ? 'in' : 'out'); lanes[key] = (lanes[key] || 0) + 1; });
+    Object.keys(lanes).forEach(function (key) { if (lanes[key] > longest) longest = lanes[key]; });
+    if (tNow - lastHud < 0.15) return;
+    lastHud = tNow;
+    document.getElementById('kPass').textContent = passed;
+    document.getElementById('kQueue').textContent = q.length + ' 辆 · 最长一队 ' + longest;
+    var hitEl = document.getElementById('kHit');
+    hitEl.textContent = collisions;
+    hitEl.className = collisions ? '' : 'ok';
+    var tt = tNow % 200;
+    document.getElementById('kDay').textContent = tt < 60 ? '黄昏 · 渐入夜' : tt < 90 ? '夜晚' : tt < 130 ? '黎明 · 渐亮' : tt < 170 ? '白天' : '傍晚';
+    var p = PHASES[pi], txt = preempt ? '🚑 救护车优先 · 全红让行' : p.ax ? (p.ax === 'NS' ? '南北' : '东西') + names[p.g] + (p.y ? '（黄灯）' : '绿灯') + ' <em>' + Math.ceil(p.dur - pt) + ' s</em>' : '全红间隔 <em>' + Math.ceil(p.dur - pt) + ' s</em>';
+    document.getElementById('phase').innerHTML = txt;
+  }
+
+  var acc = 0, last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    acc += Math.min(0.05, (now - last) / 1000);
+    last = now;
+    while (acc >= DT) { acc -= DT; step(DT); }                       // 固定步长
+    draw();
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

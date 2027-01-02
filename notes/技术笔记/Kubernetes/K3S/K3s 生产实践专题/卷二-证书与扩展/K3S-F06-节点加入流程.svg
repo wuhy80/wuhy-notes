@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-label="K3s 新增节点流程：从 server1 取 secure token，新 server 或 agent 用它加入，校验 CA hash 后写节点密码并领取 kubelet 证书">
+<defs><marker id="f06-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#71869A"/></marker></defs>
+<rect x="0.5" y="0.5" width="959" height="559" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">06 · JOIN A NODE</text>
+<text x="44" y="78" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#1E2B38" text-anchor="start">新增节点：一条 curl 背后的四步</text>
+<text x="44" y="106" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#5B6B79" text-anchor="start">K3S_TOKEN 证明「你可以加入」，node-password 证明「你就是这个节点」。</text>
+<rect x="36" y="122" width="246" height="150" rx="15" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1.2"/>
+<text x="52" y="148" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700" fill="#2F5D7C" text-anchor="start">已有 server1</text>
+<text x="52" y="173" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.3" font-weight="400" fill="#35566B" text-anchor="start">取 secure token（K10 开头）</text>
+<text x="52" y="196" font-size="11.7" font-weight="400" fill="#1E2B38" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">/var/lib/rancher/k3s/</text>
+<text x="52" y="213" font-size="11.7" font-weight="400" fill="#1E2B38" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">server/node-token</text>
+<text x="52" y="243" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.3" font-weight="400" fill="#5B6B79" text-anchor="start">别把 token 当成普通秘密贴进脚本。</text>
+<rect x="320" y="122" width="284" height="150" rx="15" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1.2"/>
+<text x="336" y="148" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700" fill="#1F766D" text-anchor="start">新 server（数量保持奇数）</text>
+<text x="336" y="174" font-size="11.5" font-weight="400" fill="#1E2B38" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">K3S_TOKEN=… sh -s - server \</text>
+<text x="336" y="193" font-size="11.5" font-weight="400" fill="#1E2B38" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">  --server https://SERVER1:6443 \</text>
+<text x="336" y="212" font-size="11.5" font-weight="400" fill="#1E2B38" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">  --tls-san VIP</text>
+<text x="336" y="240" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#3E635B" text-anchor="start">关键 flags 必须和 server1 一致。</text>
+<text x="336" y="257" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#3E635B" text-anchor="start">安装脚本参数与 CLI flags 都能加入。</text>
+<rect x="620" y="122" width="304" height="150" rx="15" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1.2"/>
+<text x="636" y="148" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700" fill="#1F766D" text-anchor="start">新 agent（随时可加）</text>
+<text x="636" y="174" font-size="11.5" font-weight="400" fill="#1E2B38" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">K3S_URL=https://VIP:6443 \</text>
+<text x="636" y="193" font-size="11.5" font-weight="400" fill="#1E2B38" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">K3S_TOKEN=… sh -s -</text>
+<text x="636" y="218" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#3E635B" text-anchor="start">不写 server 时，K3S_URL 让它按 agent 安装。</text>
+<text x="636" y="240" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#3E635B" text-anchor="start">主机名唯一；批量为 ≤50 台。</text>
+<text x="636" y="257" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#3E635B" text-anchor="start">重名场景加 --with-node-id。</text>
+<path d="M282 195 H317" stroke="#71869A" stroke-width="1.7" marker-end="url(#f06-arrow)"/>
+<rect x="36" y="292" width="208" height="82" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="58" cy="318" r="13" fill="#2F5D7C"/><text x="58" y="323" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+<text x="80" y="323" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.3" font-weight="700" fill="#1E2B38" text-anchor="start">校验 CA hash</text>
+<text x="50" y="344" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.8" font-weight="400" fill="#5B6B79" text-anchor="start">secure token 自带 hash</text>
+<text x="50" y="363" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.8" font-weight="400" fill="#5B6B79" text-anchor="start">先证明 server 是真的</text>
+<path d="M245 332 H259" stroke="#71869A" stroke-width="1.7" marker-end="url(#f06-arrow)"/>
+<rect x="260" y="292" width="208" height="82" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="282" cy="318" r="13" fill="#2F5D7C"/><text x="282" y="323" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
+<text x="304" y="323" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.3" font-weight="700" fill="#1E2B38" text-anchor="start">提交凭据</text>
+<text x="274" y="344" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.8" font-weight="400" fill="#5B6B79" text-anchor="start">token / agent token</text>
+<text x="274" y="363" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.8" font-weight="400" fill="#5B6B79" text-anchor="start">或 bootstrap token</text>
+<path d="M469 332 H483" stroke="#71869A" stroke-width="1.7" marker-end="url(#f06-arrow)"/>
+<rect x="484" y="292" width="208" height="82" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="506" cy="318" r="13" fill="#2F5D7C"/><text x="506" y="323" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">3</text>
+<text x="528" y="323" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.3" font-weight="700" fill="#1E2B38" text-anchor="start">写 node password</text>
+<text x="498" y="344" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.8" font-weight="400" fill="#5B6B79" text-anchor="start">/etc/rancher/node/password</text>
+<text x="498" y="363" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.8" font-weight="400" fill="#5B6B79" text-anchor="start">集群记哈希 secret</text>
+<path d="M693 332 H707" stroke="#71869A" stroke-width="1.7" marker-end="url(#f06-arrow)"/>
+<rect x="708" y="292" width="208" height="82" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="730" cy="318" r="13" fill="#2F5D7C"/><text x="730" y="323" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">4</text>
+<text x="752" y="323" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13.3" font-weight="700" fill="#1E2B38" text-anchor="start">领取 kubelet 证书</text>
+<text x="722" y="344" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.8" font-weight="400" fill="#5B6B79" text-anchor="start">并进入 Ready</text>
+<text x="722" y="363" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="10.8" font-weight="400" fill="#5B6B79" text-anchor="start">kubectl get nodes</text>
+<rect x="36" y="390" width="888" height="128" rx="14" fill="#FCF2E4" stroke="#E4D3BA" stroke-width="1.2"/>
+<text x="54" y="417" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="700" fill="#8C5A1F" text-anchor="start">最容易踩的两个“同名”坑</text>
+<text x="54" y="444" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.7" font-weight="400" fill="#67543D" text-anchor="start">① 重装 / 重用主机名：先在集群里 kubectl delete node NAME；Node 删除会一并清掉 node-password secret。</text>
+<text x="54" y="467" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.7" font-weight="400" fill="#67543D" text-anchor="start">   只删本地 /etc/rancher/node/password 不够；旧 Node 对象和 secret 还在，新节点会被拒绝。</text>
+<text x="54" y="492" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.7" font-weight="400" fill="#67543D" text-anchor="start">② 加 server 之前：确认 etcd 多数派健康、关键 flags 一致；3 台集群一次只能安全拆 1 台。</text>
+<text x="54" y="509" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.7" font-weight="400" fill="#67543D" text-anchor="start">   server 数量保持奇数：3 → 5 才提高容错。agent 可以随时加，不受 quorum 限制。</text>
+<text x="44" y="542" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" font-weight="400" fill="#5B6B79" text-anchor="start">提示：server token 可加入所有节点；可用 --agent-token 限制 agent，或用默认 24h 过期的 bootstrap token。</text>
+</svg>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-label="K3s 生产实践专题学习地图，三卷九章：卷一安装基线，卷二证书与扩展，卷三运维与速查">
+<rect x="0.5" y="0.5" width="959" height="559" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">K3S PRODUCTION PRACTICE · 3 VOLUMES / 9 CHAPTERS</text>
+<text x="44" y="91" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="36" font-weight="700" fill="#1E2B38" text-anchor="start">K3s 生产实践专题</text>
+<text x="44" y="123" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="17" font-weight="400" fill="#5B6B79" text-anchor="start">先装对，再扩好，最后管得住。</text>
+<rect x="795" y="36" width="128" height="34" rx="17" fill="#E9E2D5" stroke="#D8CEBB" stroke-width="1"/><text x="859" y="58" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#756C5E" text-anchor="middle">2026-12 版</text>
+<rect x="36" y="155" width="288" height="338" rx="18" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1.5"/>
+<text x="56" y="184" font-family="JetBrains Mono, Consolas, monospace" font-size="11" letter-spacing="1.5" fill="#2F5D7C">VOL. 1</text>
+<text x="56" y="211" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#1E2B38" text-anchor="start">卷一 · 安装基线</text>
+<text x="56" y="232" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#657781" text-anchor="start">把 K3s 装对</text>
+<rect x="50" y="247" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="80" cy="281" r="17" fill="#2F5D7C"/><text x="80" y="286" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">01</text>
+<text x="106" y="277" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">架构与选型</text>
+<text x="106" y="299" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">server · agent · datastore</text>
+<rect x="50" y="327" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="80" cy="361" r="17" fill="#2F5D7C"/><text x="80" y="366" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">02</text>
+<text x="106" y="357" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">上线前检查</text>
+<text x="106" y="379" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">hostname · CIDR · 端口</text>
+<rect x="50" y="407" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="80" cy="441" r="17" fill="#2F5D7C"/><text x="80" y="446" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">03</text>
+<text x="106" y="437" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">安装与文件地图</text>
+<text x="106" y="459" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">systemd · 证书 · 数据目录</text>
+<rect x="336" y="155" width="288" height="338" rx="18" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1.5"/>
+<text x="356" y="184" font-family="JetBrains Mono, Consolas, monospace" font-size="11" letter-spacing="1.5" fill="#1F766D">VOL. 2</text>
+<text x="356" y="211" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#1E2B38" text-anchor="start">卷二 · 证书与扩展</text>
+<text x="356" y="232" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#657781" text-anchor="start">把集群扩好</text>
+<rect x="350" y="247" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="380" cy="281" r="17" fill="#1F766D"/><text x="380" y="286" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">04</text>
+<text x="406" y="277" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">证书与 token</text>
+<text x="406" y="299" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">365 天 · CA 10 年</text>
+<rect x="350" y="327" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="380" cy="361" r="17" fill="#1F766D"/><text x="380" y="366" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">05</text>
+<text x="406" y="357" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">多节点扩容</text>
+<text x="406" y="379" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">quorum · tls-san · cluster-init</text>
+<rect x="350" y="407" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="380" cy="441" r="17" fill="#1F766D"/><text x="380" y="446" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">06</text>
+<text x="406" y="437" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">新增与移除节点</text>
+<text x="406" y="459" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">token · node-password · etcd</text>
+<rect x="636" y="155" width="288" height="338" rx="18" fill="#F3EEF8" stroke="#D9CCE4" stroke-width="1.5"/>
+<text x="656" y="184" font-family="JetBrains Mono, Consolas, monospace" font-size="11" letter-spacing="1.5" fill="#67517E">VOL. 3</text>
+<text x="656" y="211" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="20" font-weight="700" fill="#1E2B38" text-anchor="start">卷三 · 运维与速查</text>
+<text x="656" y="232" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#657781" text-anchor="start">把系统管住</text>
+<rect x="650" y="247" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="680" cy="281" r="17" fill="#67517E"/><text x="680" y="286" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">07</text>
+<text x="706" y="277" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">备份恢复与升级</text>
+<text x="706" y="299" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">etcd snapshot · cluster-reset</text>
+<rect x="650" y="327" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="680" cy="361" r="17" fill="#67517E"/><text x="680" y="366" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">08</text>
+<text x="706" y="357" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">日常运维与排错</text>
+<text x="706" y="379" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">containerd · 日志 · 巡检</text>
+<rect x="650" y="407" width="260" height="69" rx="12" fill="#FFFFFF" stroke="#DDE3E8" stroke-width="1"/>
+<circle cx="680" cy="441" r="17" fill="#67517E"/><text x="680" y="446" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="#FFFFFF" text-anchor="middle">09</text>
+<text x="706" y="437" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15.5" font-weight="700" fill="#1E2B38" text-anchor="start">速查表与资料</text>
+<text x="706" y="459" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.5" font-weight="400" fill="#63717D" text-anchor="start">命令 · 路径 · 端口</text>
+<path d="M44 518 H916" stroke="#D8D2C4" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="44" y="542" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="13" font-weight="400" fill="#66737F" text-anchor="start">阅读路线  01 → 02 → 03   |   04 → 05 → 06   |   07 → 08 → 09</text>
+</svg>

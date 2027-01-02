@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>半坡 — 一首关于中途停下来的歌</title>
+<meta name="description" content="原创叙事民谣《半坡》：演唱、开场与尾声口白、独白配音版、纯伴奏与歌词视频。词 / 总体制作：DeepSeek；曲 / 编曲 / AI 主唱：ACE-Step 1.5。">
+<meta name="theme-color" content="#0b1f2c">
+<meta property="og:title" content="半坡 — 一首关于中途停下来的歌">
+<meta property="og:description" content="到了半坡，就坐一坐。原创叙事民谣：演唱、口白、纯伴奏与歌词视频。">
+<meta property="og:image" content="https://wuhy-notes.pages.dev/static/demos/banpo/media/banpo-cover.jpg">
+<meta property="og:type" content="music.song">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1f2c'/%3E%3Cpath d='M8 48 26 23l9 13 7-9 14 21z' fill='%23e5aa73'/%3E%3Ccircle cx='45' cy='16' r='6' fill='%23f4e8d5'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--bg:#06131c;--panel:#0d2330;--cream:#f4e8d5;--cream-2:#e6d0af;--muted:#a9b8b7;--faint:#7d9495;--line:rgba(244,232,213,.14);--gold:#e5aa73;--accent:#cf7b52;--ink:#102231;--maxw:1160px;--serif:'Noto Serif SC','Source Han Serif SC','Songti SC','STSong','SimSun',Georgia,serif;--sans:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(90% 50% at 75% 0%,rgba(190,108,68,.12),transparent 60%),linear-gradient(180deg,#06131c 0%,#081b27 45%,#06151e 100%);color:var(--cream);font-family:var(--sans);font-size:16px;line-height:1.75;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:rgba(229,170,115,.35);color:#fff}
+a{color:var(--gold);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:#f4cd9f}
+button{font:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.skip{position:absolute;left:-999px;top:10px;z-index:99;background:var(--cream);color:var(--ink);padding:10px 14px;border-radius:8px}
+.skip:focus{left:16px}
+.topbar{position:sticky;top:0;z-index:40;background:rgba(5,17,25,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.bar-inner{max-width:var(--maxw);margin:0 auto;min-height:58px;padding:0 clamp(18px,4vw,36px);display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;letter-spacing:.02em}
+.brand{font-family:var(--serif);font-size:21px;font-weight:700;letter-spacing:.03em;color:var(--cream);text-decoration:none}
+.crumb{color:var(--faint)}
+.bar-link{color:var(--cream-2);text-decoration:none}
+.bar-link:hover{color:var(--gold)}
+.bar-meta{margin-left:auto;color:var(--gold);font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 clamp(18px,4vw,36px)}
+.hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line);background:radial-gradient(60% 60% at 78% 28%,rgba(225,139,88,.2),transparent 65%),radial-gradient(75% 70% at 12% 28%,rgba(51,106,122,.22),transparent 70%),linear-gradient(180deg,#091b27 0%,#123344 58%,#0a1c28 100%)}
+.hero-inner{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.82fr);gap:clamp(24px,5vw,70px);align-items:center;padding-top:clamp(36px,6vw,82px);padding-bottom:clamp(110px,13vw,156px)}
+.kicker{display:flex;align-items:center;gap:10px;margin:0;color:var(--gold);font-size:12px;letter-spacing:.24em;text-transform:uppercase}
+.kicker::before{content:"";width:26px;height:1px;background:var(--gold);opacity:.75}
+h1{display:flex;gap:.045em;margin:14px 0 6px;font-family:var(--serif);font-weight:700;font-size:clamp(6.2rem,16.6vw,12.4rem);line-height:.95;letter-spacing:-.025em;color:var(--cream)}
+h1 span:last-child{color:#edd5b1}
+.tagline{margin:0 0 20px;font-family:var(--serif);font-size:clamp(1.3rem,2.3vw,1.85rem);letter-spacing:.07em;color:#e9cda4}
+.tagline em{font-style:normal;color:var(--gold);padding:0 .22em}
+.lede{max-width:30em;margin:0 0 28px;font-family:var(--serif);font-size:clamp(1.04rem,1.5vw,1.22rem);line-height:1.9;color:#d7d2c5}
+.cta-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 22px;border-radius:999px;border:1px solid transparent;font-size:15px;font-weight:600;text-decoration:none;cursor:pointer;transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:linear-gradient(135deg,#e9b681,#d78c5d);color:#112536;box-shadow:0 16px 40px rgba(220,143,91,.23)}
+.btn-primary:hover{color:#0a1c28;background:linear-gradient(135deg,#f0c18f,#df9868)}
+.btn-ghost{border-color:rgba(244,232,213,.25);color:var(--cream)}
+.btn-ghost:hover{border-color:rgba(229,170,115,.65);background:rgba(229,170,115,.07)}
+.cover-stage{position:relative;display:flex;justify-content:center;align-items:center;min-height:300px}
+.vinyl{position:absolute;left:50%;top:50%;width:min(82%,430px);aspect-ratio:1;border-radius:50%;transform:translate(-22%,-50%);background:repeating-radial-gradient(circle at 50% 50%,#0b171d 0 2px,#172932 3px 5px,#0b171d 6px 8px);box-shadow:0 30px 60px rgba(0,0,0,.5),inset 0 0 0 2px rgba(244,232,213,.07);animation:spin 24s linear infinite;animation-play-state:paused;z-index:0}
+body.is-playing .vinyl{animation-play-state:running}
+.vinyl::after{content:"";position:absolute;inset:34%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#edc18e,#b96c47 70%,#8c4d35);box-shadow:inset 0 0 0 5px rgba(8,22,31,.5)}
+@keyframes spin{to{transform:translate(-22%,-50%) rotate(360deg)}}
+.cover-fig{position:relative;z-index:1;margin:0;width:min(100%,440px)}
+.cover-fig img{display:block;width:100%;height:auto;border-radius:9px;border:1px solid rgba(244,232,213,.23);box-shadow:0 30px 90px rgba(0,0,0,.5),0 0 0 8px rgba(244,232,213,.035)}
+.cover-fig figcaption{margin-top:12px;color:var(--faint);font-size:11px;letter-spacing:.08em;text-align:center}
+.hero-ridge{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:clamp(170px,25vw,290px);z-index:1;pointer-events:none;display:block}
+.section{padding:clamp(48px,7vw,92px) 0 0;scroll-margin-top:70px}
+.section-head{display:flex;align-items:baseline;gap:20px;flex-wrap:wrap;margin-bottom:24px}
+.eyebrow{margin:0;color:var(--gold);font-size:11px;letter-spacing:.23em;text-transform:uppercase}
+h2{margin:0;font-family:var(--serif);font-weight:600;font-size:clamp(2rem,3.5vw,3.1rem);line-height:1.25;letter-spacing:-.01em}
+h3{margin:0 0 10px;font-family:var(--serif);font-weight:600;font-size:1.3rem}
+.player-shell{position:relative;overflow:hidden;padding:clamp(16px,2.8vw,32px);border:1px solid var(--line);border-radius:24px;background:linear-gradient(145deg,rgba(18,46,61,.88),rgba(5,20,30,.95));box-shadow:0 32px 80px rgba(0,0,0,.3);scroll-margin-top:74px}
+.player-shell::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(55% 65% at 88% 0%,rgba(229,170,115,.14),transparent 65%)}
+.track-tabs{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.track-tab{display:grid;gap:2px;justify-items:start;text-align:left;padding:13px 14px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.022);color:var(--cream);cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.track-tab:hover{border-color:rgba(229,170,115,.55);background:rgba(229,170,115,.06);transform:translateY(-1px)}
+.track-tab[aria-pressed="true"]{border-color:transparent;background:linear-gradient(135deg,#e9b681,#d58d61);color:#102433;box-shadow:0 10px 26px rgba(224,153,103,.2)}
+.track-tab .num{font-size:10px;letter-spacing:.15em;opacity:.62}
+.track-tab .name{font-family:var(--serif);font-size:clamp(1rem,1.5vw,1.2rem);font-weight:600;line-height:1.35}
+.track-tab .tag{font-size:11px;opacity:.72}
+.player-main{position:relative;z-index:1;display:flex;gap:22px;align-items:center;margin-top:22px}
+.playbtn{flex:0 0 auto;display:grid;place-items:center;width:76px;height:76px;border:1px solid rgba(244,232,213,.25);border-radius:50%;background:linear-gradient(145deg,#e9b681,#cf885c);color:#102433;cursor:pointer;box-shadow:0 14px 36px rgba(0,0,0,.25);transition:transform .18s,background .18s}
+.playbtn:hover{transform:scale(1.045);background:linear-gradient(145deg,#f0c18f,#da986a)}
+.playbtn svg{width:30px;height:30px;fill:currentColor}
+.playbtn .icon-pause{display:none}
+body.is-playing .playbtn .icon-play{display:none}
+body.is-playing .playbtn .icon-pause{display:block}
+.player-info{flex:1;min-width:0}
+.now-line{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.now-label{color:var(--gold);font-size:10px;letter-spacing:.2em}
+#trackName{font-family:var(--serif);font-size:clamp(1.35rem,2.2vw,1.65rem);font-weight:600;line-height:1.3}
+#trackDesc{margin:4px 0 12px;color:var(--muted);font-size:13px}
+.seek{display:block;width:100%;height:20px;margin:0;padding:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;accent-color:var(--gold)}
+.seek::-webkit-slider-runnable-track{height:5px;border-radius:99px;background:linear-gradient(to right,var(--gold) var(--p,0%),rgba(244,232,213,.16) var(--p,0%))}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-5px;border:0;border-radius:50%;background:var(--cream);box-shadow:0 0 0 4px rgba(229,170,115,.18)}
+.seek::-moz-range-track{height:5px;border-radius:99px;background:rgba(244,232,213,.16)}
+.seek::-moz-range-progress{height:5px;border-radius:99px;background:var(--gold)}
+.seek::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--cream)}
+.time-row{display:flex;justify-content:space-between;margin-top:2px;color:var(--faint);font-variant-numeric:tabular-nums;font-size:12px}
+.lyrics-head{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin:22px 2px 10px;padding-top:18px;border-top:1px solid var(--line);color:var(--cream-2);font-size:13px;letter-spacing:.08em}
+.lyrics-tip{color:var(--faint);font-size:12px;letter-spacing:.02em}
+.lyrics{position:relative;z-index:1;height:min(39vh,390px);overflow:auto;padding:20px 10px;border-radius:16px;background:rgba(2,12,19,.32);scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:rgba(229,170,115,.35) transparent;-webkit-mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}
+.lyric-line{display:block;width:100%;margin:0;padding:10px 14px;border:0;border-radius:10px;background:transparent;color:rgba(244,232,213,.36);font-family:var(--serif);font-size:clamp(1.05rem,1.65vw,1.3rem);line-height:1.6;text-align:center;cursor:pointer;transition:color .2s,background .2s}
+.lyric-line:hover{color:rgba(244,232,213,.78);background:rgba(244,232,213,.04)}
+.lyric-line.is-active{color:var(--cream);background:rgba(229,170,115,.095);text-shadow:0 1px 24px rgba(229,170,115,.2)}
+.lyric-line.is-narr{font-family:var(--sans);font-size:.84em;letter-spacing:.02em;color:rgba(160,191,194,.48)}
+.lyric-line.is-narr.is-active{color:#e2efec;background:rgba(126,173,180,.1)}
+.lyrics-empty{display:grid;place-items:center;min-height:170px;margin:0;padding:24px;text-align:center;color:var(--faint);font-family:var(--serif);font-size:1.15rem}
+.lyric-actions{position:relative;z-index:1;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:11px;color:var(--faint);font-size:12px}
+.lyric-actions a{margin-left:14px}
+.lyric-actions a:first-child{margin-left:0}
+.grid2{display:grid;grid-template-columns:1.08fr .92fr;gap:clamp(24px,5vw,60px);align-items:start}
+.prose p{margin:0 0 16px;color:#d2d3ca;line-height:1.95}
+.prose p:first-child{font-family:var(--serif);font-size:1.18rem;line-height:1.95;color:var(--cream)}
+.prose strong{color:#f2dcbd;font-weight:600}
+.quote-card{margin:0;padding:28px 30px 30px;border-left:2px solid var(--gold);border-radius:0 18px 18px 0;background:linear-gradient(135deg,rgba(24,52,65,.66),rgba(9,28,39,.72));font-family:var(--serif);font-size:clamp(1.25rem,2vw,1.65rem);line-height:1.7;color:#eed9b8;box-shadow:0 18px 56px rgba(0,0,0,.18)}
+.quote-card p{margin:0 0 10px}
+.quote-card footer{margin-top:18px;color:var(--faint);font-family:var(--sans);font-size:12px;letter-spacing:.08em}
+.video-frame{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#020b12;box-shadow:0 28px 70px rgba(0,0,0,.3)}
+.video-frame video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#030d14}
+.video-note{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:10px 2px 0;color:var(--faint);font-size:12px}
+.credits-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,50px);padding:clamp(22px,3vw,34px);border:1px solid var(--line);border-radius:20px;background:linear-gradient(140deg,rgba(17,43,56,.55),rgba(7,24,34,.58))}
+.credits-grid ul{list-style:none;margin:0;padding:0}
+.credits-grid li{padding:9px 0;border-bottom:1px solid rgba(244,232,213,.08);color:#d7d8d0;font-size:14px}
+.credits-grid li:last-child{border-bottom:0}
+.credits-grid b{display:inline-block;min-width:5.3em;color:var(--cream-2);font-weight:600}
+.stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.stat{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(244,232,213,.025)}
+.stat b{display:block;font-family:var(--serif);font-size:1.55rem;font-weight:600;color:var(--gold);line-height:1.3}
+.stat span{display:block;color:var(--faint);font-size:11px;letter-spacing:.08em}
+.disclaimer{margin:22px 0 0;padding:16px 18px;border-left:2px solid rgba(229,170,115,.55);color:var(--faint);font-size:12px;line-height:1.85}
+.foot{border-top:1px solid var(--line);margin-top:clamp(48px,8vw,100px);padding:26px 0 34px;color:var(--faint);font-size:12px}
+.foot-inner{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+.foot a{color:var(--faint)}
+.foot a:hover{color:var(--gold)}
+.to-top{text-decoration:none}
+@media (max-width:860px){.hero-inner{grid-template-columns:1fr;padding-bottom:95px}.cover-stage{order:-1;max-width:460px;margin:0 auto}.hero{}.lede{max-width:100%}.track-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.credits-grid{grid-template-columns:1fr}.bar-meta{display:none}.hero-ridge{height:150px}}
+@media (max-width:560px){h1{font-size:clamp(5.5rem,24vw,8.5rem)}.hero-inner{padding-top:26px;padding-bottom:78px;gap:28px}.cover-stage{min-height:0;max-width:340px}.vinyl{display:none}.player-main{gap:14px;align-items:flex-start;flex-wrap:wrap}.playbtn{width:62px;height:62px}.player-info{flex:1 1 220px}.lyrics{height:44vh}.credits-grid{padding:18px}.track-tab{padding:11px 12px}.lyric-line{padding:9px 8px}.bar-inner{gap:8px}.btn{padding:0 18px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.btn:hover,.track-tab:hover,.playbtn:hover{transform:none}}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#listen">跳到播放器</a>
+<header class="topbar">
+  <div class="bar-inner">
+    <a class="brand" href="https://wuhy-notes.pages.dev/">wuhy-notes</a>
+    <span class="crumb">/</span>
+    <a class="bar-link" href="https://wuhy-notes.pages.dev/ai开发demo/">AI 开发 Demo</a>
+    <span class="bar-meta">原创歌曲 · 2026</span>
+  </div>
+</header>
+<main>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <p class="kicker">原创歌曲 · 一首关于中途停下来的歌</p>
+        <h1 id="hero-title" aria-label="半坡"><span>半</span><span>坡</span></h1>
+        <p class="tagline">山还高<em>·</em>路还长</p>
+        <p class="lede">不劝你登顶，只陪你在半山腰坐一会儿。<br>抖一抖鞋里的沙，把气喘匀，再决定要不要往上走。</p>
+        <div class="cta-row">
+          <button class="btn btn-primary" id="heroPlay" type="button" aria-label="播放完整版">▶&nbsp; 播放完整版</button>
+          <a class="btn btn-ghost" href="#lyrics-block">先看歌词</a>
+        </div>
+      </div>
+      <div class="cover-stage">
+        <div class="vinyl" aria-hidden="true"></div>
+        <figure class="cover-fig">
+          <img src="media/banpo-cover.jpg" width="2048" height="2048" alt="《半坡》封面：一条蜿蜒的山路通向提灯的行者，远方是层叠山峦与暮色。">
+          <figcaption>《半坡》· 封面由程序绘制</figcaption>
+        </figure>
+      </div>
+    </div>
+    <svg class="hero-ridge" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 215 C120 164 206 153 310 185 C410 218 465 111 556 88 C642 67 692 148 770 174 C856 202 912 128 1012 107 C1112 88 1150 148 1220 167 C1310 194 1395 154 1440 143 L1440 260 L0 260Z" fill="#123040" opacity=".86"/>
+      <path d="M0 244 C94 219 180 186 287 219 C378 247 470 213 562 180 C645 151 736 185 817 217 C908 253 1001 197 1100 172 C1201 147 1304 205 1440 191 L1440 260 L0 260Z" fill="#0a1d29" opacity=".95"/>
+      <path d="M0 260 L0 238 C112 224 202 234 333 251 C450 267 569 244 700 237 C843 230 915 254 1050 248 C1187 242 1288 225 1440 230 L1440 260Z" fill="#06151e"/>
+    </svg>
+  </section>
+
+  <div class="wrap">
+    <section class="section" id="listen" aria-labelledby="listen-title">
+      <div class="section-head">
+        <p class="eyebrow">Listen · 四种打开方式</p>
+        <h2 id="listen-title">先坐下来，听一遍</h2>
+      </div>
+      <div class="player-shell">
+        <div class="track-tabs" id="trackTabs" role="group" aria-label="选择歌曲版本"></div>
+        <div class="player-main">
+          <button class="playbtn" id="playBtn" type="button" aria-label="播放">
+            <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+          </button>
+          <div class="player-info">
+            <div class="now-line"><span class="now-label">NOW PLAYING</span><strong id="trackName">完整版</strong></div>
+            <p id="trackDesc"></p>
+            <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="播放进度">
+            <div class="time-row"><span id="curTime">0:00</span><span id="totalTime">4:17</span></div>
+          </div>
+        </div>
+        <audio id="audio" preload="metadata"></audio>
+        <div class="lyrics-head" id="lyrics-block"><span>同步歌词</span><span class="lyrics-tip">点一句，就能跳到那里</span></div>
+        <div class="lyrics" id="lyrics" tabindex="0" aria-label="同步歌词"></div>
+        <div class="lyric-actions" id="lyricActions"></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="watch-title">
+      <div class="section-head">
+        <p class="eyebrow">Watch · 歌词视频</p>
+        <h2 id="watch-title">把这首歌，交给画面</h2>
+      </div>
+      <div class="video-frame">
+        <video controls preload="none" poster="media/banpo-frame-verse.jpg" playsinline aria-label="《半坡》歌词视频">
+          <source src="media/banpo-lyrics-720p.mp4" type="video/mp4">
+          当前浏览器不支持视频播放。<a href="media/banpo-lyrics-720p.mp4">下载歌词视频</a>。
+        </video>
+      </div>
+      <div class="video-note"><span>歌词视频 · 1280×720 · 24 fps · 4:17</span><span>视频里的口白与演唱来自「完整版」音轨</span></div>
+    </section>
+
+    <section class="section" aria-labelledby="story-title">
+      <div class="section-head">
+        <p class="eyebrow">Notes · 歌里的半坡</p>
+        <h2 id="story-title">不劝人登顶，也不劝人躺平</h2>
+      </div>
+      <div class="grid2">
+        <div class="prose">
+          <p>《半坡》写的是一个普通人走到半山腰的时刻。</p>
+          <p>十七岁出门，嫌山路太弯，以为翻过去就是另一片天；三十岁学会把腰弯下一点，把酒桌上的大话咽回喉咙；后来，读懂父亲弯下去的背，看见孩子忽然又长高，才慢慢承认：<strong>最珍贵的，不在山头。</strong></p>
+          <p>歌里有自嘲——“算命先生说我命里带火，烧了半辈子，才烧开一壶水喝”；也有和解——“没站上山顶，也一样认真地活过”。它不替谁回答人生，只把半山腰的风写得具体一点：鞋里的沙、晚归的灯、梦里请酒的故人。</p>
+          <p>气质上，它向《山丘》那种回望、自嘲而宽厚的叙事歌曲致意；但故事、措辞与旋律均为原创，没有使用原曲的歌词、旋律或录音，也没有克隆任何真实歌手的声音。</p>
+        </div>
+        <aside>
+          <blockquote class="quote-card">
+            <p>“都说山顶好<br>可这一路的苦和乐<br>走到今天才懂<br>最珍贵的 不在山头”</p>
+            <footer>——《半坡》· 副歌</footer>
+          </blockquote>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="credits-title">
+      <div class="section-head">
+        <p class="eyebrow">Credits · 制作</p>
+        <h2 id="credits-title">一首 AI 协作的原创歌</h2>
+      </div>
+      <div class="credits-grid">
+        <div>
+          <h3>署名</h3>
+          <ul>
+            <li><b>词 / 制作</b>DeepSeek</li>
+            <li><b>曲 / 编曲</b>ACE-Step 1.5 Turbo</li>
+            <li><b>AI 主唱</b>ACE-Step 1.5 Turbo</li>
+            <li><b>口白</b>微软 Edge TTS · 云健</li>
+            <li><b>人声分离</b>HTDemucs</li>
+            <li><b>封面 / 视频</b>程序绘制 · ffmpeg / libass</li>
+          </ul>
+        </div>
+        <div>
+          <h3>数字</h3>
+          <div class="stat-grid">
+            <div class="stat"><b>4:17</b><span>完整版 / 纯享 / 伴奏</span></div>
+            <div class="stat"><b>2:46</b><span>独白配音版</span></div>
+            <div class="stat"><b>72</b><span>BPM · A 大调 · 4/4</span></div>
+            <div class="stat"><b>4</b><span>个收听版本</span></div>
+          </div>
+          <p class="disclaimer">本曲为 AI 协作原创作品；主唱是合成人声，不是任何真实歌手的模仿或克隆。母带 48 kHz / 24-bit，歌曲版 −14 LUFS，独白版 −16.5 LUFS。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <span><a href="https://wuhy-notes.pages.dev/">wuhy-notes</a> · 原创歌曲《半坡》 · 2026</span>
+    <a class="to-top" href="#top">回到顶部 ↑</a>
+  </div>
+</footer>
+<noscript><div class="wrap"><p>启用 JavaScript 后，可以在这里播放四个版本并同步歌词。</p></div></noscript>
+<script>
+const DATA = {"tracks":[{"id":"full","num":"01","name":"完整版","tag":"演唱 + 口白","desc":"开场口白叠在歌曲自己的前奏上，尾声口白落在尾奏里。一次听完整个故事。","duration":"4:17","seconds":257.232,"src":"media/banpo-01-full.mp3","lyrics":"full","lrc":"media/banpo-lyrics-full.lrc","note":"建议第一次听这一版。"},{"id":"sing","num":"02","name":"纯享演唱版","tag":"只唱歌","desc":"只留演唱与编曲，没有口白。适合安静地听歌。","duration":"4:17","seconds":257.232,"src":"media/banpo-02-sing.mp3","lyrics":"sing","lrc":"media/banpo-lyrics-sing.lrc","note":"录音室版式：只唱歌。"},{"id":"spoken","num":"03","name":"独白配音版","tag":"全篇口白","desc":"把整首歌词读成一篇独白，底乐是原曲的伴奏。","duration":"2:46","seconds":166.032,"src":"media/banpo-03-spoken.mp3","lyrics":"spoken","lrc":"media/banpo-lyrics-spoken.lrc","note":"口白：微软 Edge TTS · 云健。"},{"id":"instrumental","num":"04","name":"纯伴奏版","tag":"无主唱","desc":"没有主唱，只有原曲的伴奏。留给你自己唱，或者只是听完。","duration":"4:17","seconds":257.232,"src":"media/banpo-04-instrumental.mp3","lyrics":"inst","lrc":null,"note":"来自原曲的人声 / 伴奏分离。","empty":"纯伴奏版没有歌词。<br>跟着旋律，慢慢走。"}],"lyrics":{"full":[{"s":0.25,"e":5.45,"t":"（口白）年轻的时候，总觉得人这一辈子， 得爬到山顶才算数。"},{"s":5.55,"e":9.85,"t":"（口白）后来，山没矮，我倒是慢慢明白了——"},{"s":9.95,"e":13.45,"t":"（口白）有些风景，只给愿意停下来的人看。"},{"s":13.7,"e":16.81,"t":"十七岁出门 嫌山路太弯"},{"s":19.18,"e":23.77,"t":"以为翻过去 就是另一片天"},{"s":25.5,"e":30.65,"t":"口袋里装着 皱巴巴的勇敢"},{"s":32.4,"e":37.25,"t":"逢人就说 我以后 一定不一般"},{"s":39.2,"e":42.2,"t":"三十岁学会 把腰弯下一点"},{"s":42.3,"e":45.75,"t":"酒桌上的大话 都咽回喉咙里边"},{"s":46.2,"e":48.8,"t":"看别人登高 我笑着拍手"},{"s":48.9,"e":51.9,"t":"散了场 才偷偷 揉一揉胸口"},{"s":52.0,"e":55.1,"t":"不是没想过 再攥紧拳头往上走"},{"s":55.2,"e":59.15,"t":"只是半山腰的风 一吹 就想回头"},{"s":62.1,"e":65.1,"t":"到了半坡 就坐一坐"},{"s":65.2,"e":68.4,"t":"抖一抖鞋里的沙 把气喘匀再说"},{"s":68.5,"e":71.6,"t":"敬一杯 给曾经 那个嘴硬的少年"},{"s":71.7,"e":75.2,"t":"你不必认输 也不用 一定要赢到最后"},{"s":75.3,"e":78.4,"t":"到了半坡 就慢慢走"},{"s":78.5,"e":81.7,"t":"山下的灯一盏盏 给晚归的人留着"},{"s":81.8,"e":85.1,"t":"都说山顶好 可这一路的苦和乐"},{"s":85.2,"e":89.05,"t":"走到今天才懂 最珍贵的 不在山头"},{"s":92.0,"e":95.1,"t":"老父亲的背 弯成一座桥"},{"s":95.2,"e":98.85,"t":"我走到桥中央 才看清他会老"},{"s":99.2,"e":101.8,"t":"孩子扯住我 忽然又长高"},{"s":101.9,"e":105.1,"t":"原来我追的远方 就在眼前这一秒"},{"s":105.2,"e":108.2,"t":"算命先生说我 命里带火"},{"s":108.3,"e":111.75,"t":"烧了半辈子 才烧开一壶水喝"},{"s":111.9,"e":115.1,"t":"那些错过的人 还在梦里请我喝酒"},{"s":115.2,"e":118.8,"t":"我说算了算了 醒来还要 接着往前走"},{"s":118.9,"e":121.7,"t":"不是没想过 再攥紧拳头往上走"},{"s":121.8,"e":125.65,"t":"只是半山腰的风 一吹 就想回头"},{"s":128.8,"e":131.72,"t":"到了半坡 就坐一坐"},{"s":131.82,"e":135.06,"t":"风不大 刚好够 吹散一身尘垢"},{"s":135.16,"e":138.2,"t":"敬一杯 给现在 这个普通的我"},{"s":138.3,"e":142.6,"t":"没站上山顶 也一样 认真地活过"},{"s":142.7,"e":145.08,"t":"到了半坡 就慢慢走"},{"s":145.18,"e":148.42,"t":"剩下的路 不必再和谁争先后"},{"s":148.52,"e":151.54,"t":"山不催人 人也不必催山"},{"s":151.64,"e":155.75,"t":"等哪天到了那头 再笑着挥一挥手"},{"s":157.32,"e":160.45,"t":"山还高 路还长"},{"s":166.58,"e":171.35,"t":"我们 慢慢走"},{"s":198.3,"e":202.35,"t":"到了半坡 就坐一坐"},{"s":205.0,"e":209.05,"t":"风不大 刚好够 吹散一身尘垢"},{"s":211.6,"e":215.65,"t":"到了半坡 就慢慢走"},{"s":218.3,"e":222.35,"t":"剩下的路 不必再和谁争先后"},{"s":226.64,"e":230.45,"t":"山还高 路还长"},{"s":233.1,"e":236.6,"t":"这半生 不算太坏"},{"s":236.7,"e":240.75,"t":"我们 慢慢走"},{"s":245.25,"e":248.3,"t":"（口白）山还高，路还长。"},{"s":248.35,"e":250.8,"t":"（口白）这半生，不算太坏。"},{"s":250.85,"e":252.95,"t":"（口白）我们，慢慢走。"}],"sing":[{"s":13.7,"e":16.81,"t":"十七岁出门 嫌山路太弯"},{"s":19.18,"e":23.77,"t":"以为翻过去 就是另一片天"},{"s":25.5,"e":30.65,"t":"口袋里装着 皱巴巴的勇敢"},{"s":32.4,"e":37.25,"t":"逢人就说 我以后 一定不一般"},{"s":39.2,"e":42.2,"t":"三十岁学会 把腰弯下一点"},{"s":42.3,"e":45.75,"t":"酒桌上的大话 都咽回喉咙里边"},{"s":46.2,"e":48.8,"t":"看别人登高 我笑着拍手"},{"s":48.9,"e":51.9,"t":"散了场 才偷偷 揉一揉胸口"},{"s":52.0,"e":55.1,"t":"不是没想过 再攥紧拳头往上走"},{"s":55.2,"e":59.15,"t":"只是半山腰的风 一吹 就想回头"},{"s":62.1,"e":65.1,"t":"到了半坡 就坐一坐"},{"s":65.2,"e":68.4,"t":"抖一抖鞋里的沙 把气喘匀再说"},{"s":68.5,"e":71.6,"t":"敬一杯 给曾经 那个嘴硬的少年"},{"s":71.7,"e":75.2,"t":"你不必认输 也不用 一定要赢到最后"},{"s":75.3,"e":78.4,"t":"到了半坡 就慢慢走"},{"s":78.5,"e":81.7,"t":"山下的灯一盏盏 给晚归的人留着"},{"s":81.8,"e":85.1,"t":"都说山顶好 可这一路的苦和乐"},{"s":85.2,"e":89.05,"t":"走到今天才懂 最珍贵的 不在山头"},{"s":92.0,"e":95.1,"t":"老父亲的背 弯成一座桥"},{"s":95.2,"e":98.85,"t":"我走到桥中央 才看清他会老"},{"s":99.2,"e":101.8,"t":"孩子扯住我 忽然又长高"},{"s":101.9,"e":105.1,"t":"原来我追的远方 就在眼前这一秒"},{"s":105.2,"e":108.2,"t":"算命先生说我 命里带火"},{"s":108.3,"e":111.75,"t":"烧了半辈子 才烧开一壶水喝"},{"s":111.9,"e":115.1,"t":"那些错过的人 还在梦里请我喝酒"},{"s":115.2,"e":118.8,"t":"我说算了算了 醒来还要 接着往前走"},{"s":118.9,"e":121.7,"t":"不是没想过 再攥紧拳头往上走"},{"s":121.8,"e":125.65,"t":"只是半山腰的风 一吹 就想回头"},{"s":128.8,"e":131.72,"t":"到了半坡 就坐一坐"},{"s":131.82,"e":135.06,"t":"风不大 刚好够 吹散一身尘垢"},{"s":135.16,"e":138.2,"t":"敬一杯 给现在 这个普通的我"},{"s":138.3,"e":142.6,"t":"没站上山顶 也一样 认真地活过"},{"s":142.7,"e":145.08,"t":"到了半坡 就慢慢走"},{"s":145.18,"e":148.42,"t":"剩下的路 不必再和谁争先后"},{"s":148.52,"e":151.54,"t":"山不催人 人也不必催山"},{"s":151.64,"e":155.75,"t":"等哪天到了那头 再笑着挥一挥手"},{"s":157.32,"e":160.45,"t":"山还高 路还长"},{"s":166.58,"e":171.35,"t":"我们 慢慢走"},{"s":198.3,"e":202.35,"t":"到了半坡 就坐一坐"},{"s":205.0,"e":209.05,"t":"风不大 刚好够 吹散一身尘垢"},{"s":211.6,"e":215.65,"t":"到了半坡 就慢慢走"},{"s":218.3,"e":222.35,"t":"剩下的路 不必再和谁争先后"},{"s":226.64,"e":230.45,"t":"山还高 路还长"},{"s":233.1,"e":236.6,"t":"这半生 不算太坏"},{"s":236.7,"e":240.75,"t":"我们 慢慢走"}],"spoken":[{"s":2.35,"e":16.11,"t":"十七岁出门，嫌山路太弯。以为翻过去，就是另一片天。口袋里装着皱巴巴的勇敢，逢人就说：我以后，一定不一般。"},{"s":17.21,"e":31.14,"t":"三十岁学会，把腰弯下一点。酒桌上的大话，都咽回喉咙里边。看别人登高，我笑着拍手；散了场，才偷偷揉一揉胸口。"},{"s":32.24,"e":39.97,"t":"不是没想过，再攥紧拳头往上走。只是半山腰的风一吹，就想回头。"},{"s":41.17,"e":55.08,"t":"到了半坡，就坐一坐。抖一抖鞋里的沙，把气喘匀再说。敬一杯，给曾经那个嘴硬的少年：你不必认输，也不用一定要赢到最后。"},{"s":56.18,"e":70.98,"t":"到了半坡，就慢慢走。山下的灯一盏盏，给晚归的人留着。都说山顶好，可这一路的苦和乐，走到今天才懂——最珍贵的，不在山头。"},{"s":72.18,"e":87.3,"t":"老父亲的背，弯成一座桥。我走到桥中央，才看清他会老。孩子扯住我，忽然又长高。原来我追的远方，就在眼前这一秒。"},{"s":88.6,"e":103.02,"t":"算命先生说我命里带火，烧了半辈子，才烧开一壶水喝。那些错过的人，还在梦里请我喝酒。我说，算了算了，醒来还要接着往前走。"},{"s":104.22,"e":117.81,"t":"到了半坡，就坐一坐。风不大，刚好够吹散一身尘垢。敬一杯，给现在这个普通的我：没站上山顶，也一样认真地活过。"},{"s":118.91,"e":132.9,"t":"到了半坡，就慢慢走。剩下的路，不必再和谁争先后。山不催人，人也不必催山。等哪天到了那头，再笑着挥一挥手。"},{"s":134.1,"e":147.98,"t":"年轻的时候，总觉得人这一辈子，得爬到山顶才算数。后来，山没矮，我倒是慢慢明白了——有些风景，只给愿意停下来的人看。"},{"s":149.28,"e":156.84,"t":"山还高，路还长。这半生，不算太坏。我们，慢慢走。"}],"inst":[]}};
+(function(){
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const audio = $('#audio'), tabsEl = $('#trackTabs'), nameEl = $('#trackName'), descEl = $('#trackDesc'), lyricsEl = $('#lyrics'), actionsEl = $('#lyricActions'), seek = $('#seek'), curEl = $('#curTime'), durEl = $('#totalTime'), playBtn = $('#playBtn');
+  const byId = Object.fromEntries(DATA.tracks.map(t => [t.id, t]));
+  let currentId = DATA.tracks[0].id, activeIndex = -1, seeking = false, raf = 0;
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmt = (s) => { if (!isFinite(s) || s < 0) s = 0; const m = Math.floor(s / 60), ss = Math.floor(s % 60); return m + ':' + String(ss).padStart(2, '0'); };
+  const track = () => byId[currentId];
+  const lines = () => DATA.lyrics[track().lyrics] || [];
+  function renderTabs(){
+    tabsEl.innerHTML = DATA.tracks.map(t => `<button type="button" class="track-tab" data-id="${t.id}" aria-pressed="${t.id === currentId}"><span class="num">${t.num}</span><span class="name">${t.name}</span><span class="tag">${t.tag} · ${t.duration}</span></button>`).join('');
+    tabsEl.querySelectorAll('.track-tab').forEach(b => b.addEventListener('click', () => selectTrack(b.dataset.id)));
+  }
+  function updatePressed(){ tabsEl.querySelectorAll('.track-tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === currentId))); }
+  function renderLyrics(){
+    activeIndex = -1;
+    const arr = lines();
+    if (!arr.length){ lyricsEl.innerHTML = `<p class="lyrics-empty">${track().empty || '这一版没有歌词。'}</p>`; return; }
+    lyricsEl.innerHTML = arr.map((l,i) => `<button type="button" class="lyric-line${/^（口白）/.test(l.t) ? ' is-narr' : ''}" data-i="${i}" data-s="${l.s}">${l.t}</button>`).join('');
+    lyricsEl.querySelectorAll('.lyric-line').forEach(b => b.addEventListener('click', () => { audio.currentTime = Number(b.dataset.s) + 0.02; if (audio.paused) audio.play().catch(()=>{}); }));
+    lyricsEl.scrollTop = 0;
+  }
+  function renderActions(){
+    const t = track(); const parts = [];
+    if (t.lrc) parts.push(`<a href="${t.lrc}" download>下载本版 LRC 歌词</a>`);
+    parts.push('<a href="media/banpo-lyrics-sing.lrc" download>纯享版 LRC</a>');
+    actionsEl.innerHTML = `<span>${t.note || ''}</span><span>${parts.join('')}</span>`;
+  }
+  function selectTrack(id, forcePlay){
+    if (!byId[id]) return;
+    const was = !audio.paused;
+    currentId = id; const t = track(); updatePressed();
+    nameEl.textContent = t.name; descEl.textContent = t.desc; durEl.textContent = t.duration;
+    audio.src = t.src; audio.load(); seek.value = 0; seek.style.setProperty('--p', '0%'); curEl.textContent = '0:00';
+    renderLyrics(); renderActions();
+    if (forcePlay || was){ audio.play().catch(()=>{}); }
+  }
+  function updateLyric(t){
+    const arr = lines(); if (!arr.length) return;
+    let idx = -1;
+    for (let i = 0; i < arr.length; i++){ if (t >= arr[i].s - 0.05 && t < arr[i].e + 0.05){ idx = i; break; } }
+    if (idx === activeIndex) return;
+    const prev = lyricsEl.querySelector('.lyric-line.is-active'); if (prev) prev.classList.remove('is-active');
+    activeIndex = idx;
+    if (idx < 0) return;
+    const el = lyricsEl.querySelector(`.lyric-line[data-i="${idx}"]`); if (!el) return;
+    el.classList.add('is-active');
+    const top = el.offsetTop - lyricsEl.clientHeight / 2 + el.offsetHeight / 2;
+    lyricsEl.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+  }
+  function syncUI(){
+    const d = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : track().seconds;
+    const t = audio.currentTime || 0;
+    curEl.textContent = fmt(t);
+    if (d) { const p = Math.min(1000, Math.round(t / d * 1000)); if (!seeking) seek.value = p; seek.style.setProperty('--p', (p / 10) + '%'); }
+    updateLyric(t);
+  }
+  function tick(){ syncUI(); if (!audio.paused) raf = requestAnimationFrame(tick); }
+  playBtn.addEventListener('click', () => { if (audio.paused) audio.play().catch(()=>{}); else audio.pause(); });
+  audio.addEventListener('play', () => { document.querySelectorAll('video').forEach(v => { if (!v.paused) v.pause(); }); document.body.classList.add('is-playing'); playBtn.setAttribute('aria-label', '暂停'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); });
+  audio.addEventListener('pause', () => { document.body.classList.remove('is-playing'); playBtn.setAttribute('aria-label', '播放'); });
+  audio.addEventListener('ended', () => { document.body.classList.remove('is-playing'); playBtn.setAttribute('aria-label', '播放'); syncUI(); });
+  audio.addEventListener('loadedmetadata', () => { durEl.textContent = fmt(audio.duration); seek.value = 0; syncUI(); });
+  audio.addEventListener('timeupdate', syncUI);
+  audio.addEventListener('error', () => { descEl.textContent = '音频加载失败，请刷新页面再试。'; });
+  seek.addEventListener('pointerdown', () => seeking = true);
+  seek.addEventListener('input', () => { seeking = true; const d = isFinite(audio.duration) ? audio.duration : track().seconds; audio.currentTime = (Number(seek.value) / 1000) * d; seek.style.setProperty('--p', (Number(seek.value) / 10) + '%'); curEl.textContent = fmt(audio.currentTime); });
+  seek.addEventListener('change', () => { seeking = false; });
+  seek.addEventListener('pointerup', () => seeking = false);
+  window.addEventListener('pointerup', () => seeking = false);
+  document.querySelectorAll('video').forEach(v => v.addEventListener('play', () => { if (!audio.paused) audio.pause(); }));
+  $('#heroPlay').addEventListener('click', () => { selectTrack(DATA.tracks[0].id, true); $('#listen').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); });
+  audio.src = track().src; audio.load(); renderTabs(); nameEl.textContent = track().name; descEl.textContent = track().desc; durEl.textContent = track().duration; renderLyrics(); renderActions();
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || e.repeat) return;
+    const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    if (['input','textarea','button','a','select','video'].includes(tag) || (document.activeElement && document.activeElement.isContentEditable)) return;
+    e.preventDefault(); if (audio.paused) audio.play().catch(()=>{}); else audio.pause();
+  });
+})();
+</script>
+</body>
+</html>

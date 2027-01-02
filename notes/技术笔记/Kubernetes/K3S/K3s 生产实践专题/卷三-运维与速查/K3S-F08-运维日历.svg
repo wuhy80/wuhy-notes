@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" role="img" aria-label="K3s 运维日历：每次变更前快照，每天看节点与日志，每季度查证书与快照，每年提前安排证书续期和 CA 轮换">
+<defs><marker id="f08-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8B98A3"/></marker></defs>
+<rect x="0.5" y="0.5" width="959" height="499" rx="24" fill="#FAF8F2" stroke="#D8D2C4" stroke-width="1.5"/>
+<text x="44" y="40" font-family="JetBrains Mono, Consolas, monospace" font-size="12" letter-spacing="2" fill="#7B8792">08 · OPERATIONS CALENDAR</text>
+<text x="44" y="78" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="30" font-weight="700" fill="#1E2B38" text-anchor="start">运维日历：把『证书会过期』变成例行公事</text>
+<text x="44" y="106" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="15" font-weight="400" fill="#5B6B79" text-anchor="start">按变更、天、季度、年四个节奏巡检；大多数事故，都能在清单里提前看到。</text>
+<path d="M44 131 H916" stroke="#8B98A3" stroke-width="1.3" marker-end="url(#f08-arrow)"/>
+<rect x="36" y="147" width="210" height="288" rx="16" fill="#FFFFFF" stroke="#E4D3BA" stroke-width="1.3"/>
+<rect x="36" y="147" width="210" height="46" rx="16" fill="#FCF2E4" stroke="#E4D3BA" stroke-width="1.3"/>
+<text x="54" y="177" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16.5" font-weight="700" fill="#8C5A1F" text-anchor="start">每次变更前</text>
+<circle cx="58" cy="219" r="3.5" fill="#8C5A1F"/>
+<text x="70" y="224" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">k3s etcd-snapshot save</text>
+<circle cx="58" cy="253" r="3.5" fill="#8C5A1F"/>
+<text x="70" y="258" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">  --name pre-change</text>
+<circle cx="58" cy="287" r="3.5" fill="#8C5A1F"/>
+<text x="70" y="292" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">敏感业务 cordon → drain</text>
+<circle cx="58" cy="321" r="3.5" fill="#8C5A1F"/>
+<text x="70" y="326" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">升级：server 逐台 → agent</text>
+<circle cx="58" cy="355" r="3.5" fill="#8C5A1F"/>
+<text x="70" y="360" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">不要跨多个 minor</text>
+<rect x="262" y="147" width="210" height="288" rx="16" fill="#FFFFFF" stroke="#C8D8E4" stroke-width="1.3"/>
+<rect x="262" y="147" width="210" height="46" rx="16" fill="#EEF4F8" stroke="#C8D8E4" stroke-width="1.3"/>
+<text x="280" y="177" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16.5" font-weight="700" fill="#2F5D7C" text-anchor="start">每天 / 值班</text>
+<circle cx="284" cy="219" r="3.5" fill="#2F5D7C"/>
+<text x="296" y="224" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">kubectl get nodes -o wide</text>
+<circle cx="284" cy="253" r="3.5" fill="#2F5D7C"/>
+<text x="296" y="258" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">看证书到期 Warning 事件</text>
+<circle cx="284" cy="287" r="3.5" fill="#2F5D7C"/>
+<text x="296" y="292" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">journalctl -u k3s -n 200</text>
+<circle cx="284" cy="321" r="3.5" fill="#2F5D7C"/>
+<text x="296" y="326" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">containerd.log 拉取失败</text>
+<rect x="488" y="147" width="210" height="288" rx="16" fill="#FFFFFF" stroke="#C4DDD4" stroke-width="1.3"/>
+<rect x="488" y="147" width="210" height="46" rx="16" fill="#EAF4F0" stroke="#C4DDD4" stroke-width="1.3"/>
+<text x="506" y="177" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16.5" font-weight="700" fill="#1F766D" text-anchor="start">每季度</text>
+<circle cx="510" cy="219" r="3.5" fill="#1F766D"/>
+<text x="522" y="224" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">k3s certificate check</text>
+<circle cx="510" cy="253" r="3.5" fill="#1F766D"/>
+<text x="522" y="258" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">  --output table</text>
+<circle cx="510" cy="287" r="3.5" fill="#1F766D"/>
+<text x="522" y="292" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">k3s etcd-snapshot ls</text>
+<circle cx="510" cy="321" r="3.5" fill="#1F766D"/>
+<text x="522" y="326" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">快照是否离机？</text>
+<circle cx="510" cy="355" r="3.5" fill="#1F766D"/>
+<text x="522" y="360" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">挑一份做恢复演练</text>
+<rect x="714" y="147" width="210" height="288" rx="16" fill="#FFFFFF" stroke="#D9CCE4" stroke-width="1.3"/>
+<rect x="714" y="147" width="210" height="46" rx="16" fill="#F3EEF8" stroke="#D9CCE4" stroke-width="1.3"/>
+<text x="732" y="177" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16.5" font-weight="700" fill="#67517E" text-anchor="start">每年 / 里程碑</text>
+<circle cx="736" cy="219" r="3.5" fill="#67517E"/>
+<text x="748" y="224" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">到期前 120 天内计划重启</text>
+<circle cx="736" cy="253" r="3.5" fill="#67517E"/>
+<text x="748" y="258" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">CA 第 9 年规划 rotate-ca</text>
+<circle cx="736" cy="287" r="3.5" fill="#67517E"/>
+<text x="748" y="292" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">考虑 k3s token rotate</text>
+<circle cx="736" cy="321" r="3.5" fill="#67517E"/>
+<text x="748" y="326" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="11.9" font-weight="400" fill="#314555" text-anchor="start">核对 Kubernetes 版本支持</text>
+<rect x="36" y="452" width="888" height="35" rx="10" fill="#F5EFE4" stroke="#E1D8C6" stroke-width="1"/>
+<text x="54" y="475" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12.6" font-weight="600" fill="#5E4A2D" text-anchor="start">巡检三件套：k3s certificate check --output table  ·  k3s etcd-snapshot ls  ·  kubectl get nodes -o wide</text>
+</svg>

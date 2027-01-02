@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>水族箱生态</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #04121f; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 16px; top: 14px; color: #c9f2ff; font: 12px/1.5 ui-monospace, Consolas, monospace; letter-spacing: .06em; text-shadow: 0 0 8px rgba(0,0,0,.6); pointer-events: none; opacity: .85; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<script>
+(function () {
+  "use strict";
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var hud = document.getElementById("hud");
+  var W = 0, H = 0, DPR = 1;
+  var rand = function (a, b) { return a + Math.random() * (b - a); };
+  var TAU = Math.PI * 2;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = innerWidth; H = innerHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize); resize();
+
+  // ---------------- fish school ----------------
+  var FISH = [];
+  var FISH_COUNT = 210;
+  var eaten = 0;
+  function makeFish(x, y) {
+    var hue = Math.random() < 0.72 ? rand(185, 215) : (Math.random() < 0.5 ? rand(35, 55) : rand(300, 330));
+    var ang = rand(0, TAU);
+    var sp = rand(40, 80);
+    return {
+      x: x === undefined ? rand(100, W - 100) : x,
+      y: y === undefined ? rand(90, H * 0.72) : y,
+      vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+      size: rand(5.5, 9),
+      hue: hue, sat: rand(55, 85), lit: rand(58, 78),
+      tx: 0, ty: 0, phase: rand(0, TAU), speedMax: rand(95, 135)
+    };
+  }
+  for (var i = 0; i < FISH_COUNT; i++) FISH.push(makeFish());
+
+  // ---------------- shark ----------------
+  var shark = { x: W * 0.2, y: H * 0.45, vx: 60, vy: 0, size: 46, tail: 0, eatCd: 0, target: null };
+  var shark2 = null;
+
+  function updateFish(dt, t) {
+    var n = FISH.length;
+    for (var i = 0; i < n; i++) {
+      var f = FISH[i];
+      var cx = 0, cy = 0, ax = 0, ay = 0, sx = 0, sy = 0, cnt = 0, sepCnt = 0;
+      for (var j = 0; j < n; j++) {
+        if (i === j) continue;
+        var o = FISH[j];
+        var dx = o.x - f.x, dy = o.y - f.y;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < 9000) {
+          cx += o.x; cy += o.y; ax += o.vx; ay += o.vy; cnt++;
+          var d = Math.sqrt(d2) + 0.01;
+          var range = 34;
+          if (d < range) {
+            var force = (range - d) / range;
+            sx -= dx / d * force; sy -= dy / d * force; sepCnt++;
+          }
+        }
+      }
+      var axF = 0, ayF = 0;
+      if (cnt > 0) {
+        cx /= cnt; cy /= cnt; ax /= cnt; ay /= cnt;
+        axF += (cx - f.x) * 0.9; ayF += (cy - f.y) * 0.9; // cohesion
+        axF += (ax - f.vx) * 0.7; ayF += (ay - f.vy) * 0.7; // alignment
+      }
+      if (sepCnt > 0) { axF += sx * 900; ayF += sy * 900; }
+
+      // flee from shark
+      var sdx = f.x - shark.x, sdy = f.y - shark.y;
+      var sd = Math.sqrt(sdx * sdx + sdy * sdy) + 0.01;
+      var flees = false;
+      var fearR = 190;
+      if (sd < fearR) {
+        var ff = (fearR - sd) / fearR;
+        axF += sdx / sd * ff * 1500; ayF += sdy / sd * ff * 1500;
+        flees = true;
+      }
+      // soft walls
+      var m = 70;
+      if (f.x < m) axF += (m - f.x) * 1.1;
+      if (f.x > W - m) axF += (W - m - f.x) * 1.1;
+      if (f.y < 60) ayF += (60 - f.y) * 1.2;
+      if (f.y > H - 130) ayF += (H - 130 - f.y) * 1.2;
+      // gentle wander
+      axF += Math.sin(t * 0.7 + f.phase) * 24;
+      ayF += Math.cos(t * 0.9 + f.phase * 1.7) * 18;
+
+      f.vx += axF * dt; f.vy += ayF * dt;
+      var sp = Math.sqrt(f.vx * f.vx + f.vy * f.vy) + 0.001;
+      var maxSp = flees ? f.speedMax * 1.85 : f.speedMax;
+      var minSp = flees ? 70 : 34;
+      if (sp > maxSp) { f.vx *= maxSp / sp; f.vy *= maxSp / sp; }
+      if (sp < minSp) { f.vx *= minSp / sp; f.vy *= minSp / sp; }
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      if (f.x < -40) f.x = W + 30; if (f.x > W + 40) f.x = -30;
+      if (f.y < 20) f.y = 20; if (f.y > H - 100) f.y = H - 100;
+    }
+  }
+
+  function updateShark(dt, t) {
+    // pick nearest fish
+    var best = null, bd = 1e9;
+    for (var i = 0; i < FISH.length; i++) {
+      var f = FISH[i];
+      var d = (f.x - shark.x) * (f.x - shark.x) + (f.y - shark.y) * (f.y - shark.y);
+      if (d < bd) { bd = d; best = f; }
+    }
+    shark.target = best;
+    var tx, ty;
+    if (best) { tx = best.x + best.vx * 0.35; ty = best.y + best.vy * 0.35; }
+    else { tx = W * 0.5; ty = H * 0.45; }
+    var dx = tx - shark.x, dy = ty - shark.y;
+    var d = Math.sqrt(dx * dx + dy * dy) + 0.01;
+    var sp = 165;
+    var steer = 3.2;
+    shark.vx += (dx / d * sp - shark.vx) * steer * dt;
+    shark.vy += (dy / d * sp - shark.vy) * steer * dt;
+    var s = Math.sqrt(shark.vx * shark.vx + shark.vy * shark.vy) + 0.001;
+    if (s > 210) { shark.vx *= 210 / s; shark.vy *= 210 / s; }
+    shark.x += shark.vx * dt; shark.y += shark.vy * dt;
+    shark.x = Math.max(40, Math.min(W - 40, shark.x));
+    shark.y = Math.max(50, Math.min(H - 110, shark.y));
+    shark.tail += dt * (4 + s * 0.03);
+    // eat
+    shark.eatCd -= dt;
+    if (shark.eatCd <= 0) {
+      for (var k = FISH.length - 1; k >= 0; k--) {
+        var ff = FISH[k];
+        var ex = ff.x - shark.x, ey = ff.y - shark.y;
+        if (ex * ex + ey * ey < 58 * 58) {
+          eaten++;
+          spawnBurst(ff.x, ff.y);
+          FISH.splice(k, 1);
+          shark.eatCd = 0.18;
+          break;
+        }
+      }
+    }
+  }
+
+  // ---------------- bubbles & particles ----------------
+  var bubbles = [];
+  function makeBubble(x, y) {
+    return { x: x === undefined ? rand(20, W - 20) : x, y: y === undefined ? H - rand(60, 160) : y, r: rand(1.5, 5.5), sp: rand(26, 70), ph: rand(0, TAU), wob: rand(6, 18) };
+  }
+  for (var b = 0; b < 46; b++) bubbles.push(makeBubble());
+  var bursts = [];
+  function spawnBurst(x, y) {
+    for (var i = 0; i < 14; i++) {
+      var a = rand(0, TAU), s = rand(20, 90);
+      bursts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, max: rand(0.5, 0.9), r: rand(1.5, 4), hue: rand(0, 60) });
+    }
+  }
+  var bubblesSpawn = 0;
+
+  // ---------------- seabed plants ----------------
+  var kelp = [];
+  for (var k = 0; k < 26; k++) {
+    kelp.push({ x: rand(30, W - 30), h: rand(90, 250), w: rand(5, 10), ph: rand(0, TAU), sp: rand(0.6, 1.4), hue: rand(95, 165), n: Math.round(rand(5, 9)) });
+  }
+  var corals = [];
+  for (var c = 0; c < 12; c++) {
+    corals.push({ x: rand(30, W - 30), y: H - rand(30, 80), r: rand(22, 52), hue: [350, 20, 280, 200, 315][c % 5], seed: Math.random() * 10, branch: Math.round(rand(5, 9)) });
+  }
+  // rocks
+  var rocks = [];
+  for (var r = 0; r < 14; r++) rocks.push({ x: rand(0, W), y: H - rand(20, 78), rw: rand(20, 70), rh: rand(10, 34) });
+
+  function drawWater(t) {
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#0b4f78");
+    g.addColorStop(0.35, "#0a3a63");
+    g.addColorStop(0.75, "#072a4d");
+    g.addColorStop(1, "#051d38");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // surface shimmer
+    for (var i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.globalAlpha = 0.10 + 0.04 * Math.sin(t * 0.8 + i);
+      ctx.fillStyle = i === 0 ? "#bff3ff" : "#7fd8ff";
+      ctx.beginPath();
+      ctx.ellipse(W * (0.2 + i * 0.3) + Math.sin(t * 0.4 + i) * 40, 12 + i * 9, W * 0.42, 26, 0, 0, TAU);
+      ctx.fill(); ctx.restore();
+    }
+    // light rays
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (var j = 0; j < 7; j++) {
+      var x0 = W * (0.08 + j * 0.14) + Math.sin(t * 0.25 + j * 1.7) * 46;
+      var wTop = 34 + 20 * Math.sin(j * 2.1);
+      var wBot = 120 + 40 * Math.cos(j * 1.3);
+      var sway = Math.sin(t * 0.2 + j) * 90;
+      var grd = ctx.createLinearGradient(0, 0, 0, H * 0.92);
+      var a = 0.055 + 0.03 * Math.sin(t * 0.55 + j * 2.2);
+      grd.addColorStop(0, "rgba(170,240,255," + a.toFixed(3) + ")");
+      grd.addColorStop(0.6, "rgba(120,220,255," + (a * 0.45).toFixed(3) + ")");
+      grd.addColorStop(1, "rgba(100,200,255,0)");
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.moveTo(x0 - wTop / 2, 0); ctx.lineTo(x0 + wTop / 2, 0);
+      ctx.lineTo(x0 + sway + wBot / 2, H * 0.92); ctx.lineTo(x0 + sway - wBot / 2, H * 0.92);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawSand(t) {
+    var baseY = H - 120;
+    // caustic light patches on sand
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.10;
+    ctx.fillStyle = "#8fe6ff";
+    for (var c = 0; c < 6; c++) {
+      var cx = (c / 6) * W + Math.sin(t * 0.5 + c * 1.9) * 60;
+      var cy = baseY + 30 + Math.sin(t * 0.8 + c) * 12;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 90 + Math.sin(t + c) * 22, 9, 0.12, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    // sand gradient
+    var g = ctx.createLinearGradient(0, baseY, 0, H);
+    g.addColorStop(0, "#b79a66"); g.addColorStop(0.4, "#93764a"); g.addColorStop(1, "#5d472b");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, baseY + 18);
+    for (var x = 0; x <= W; x += 40) ctx.lineTo(x, baseY + 12 + Math.sin(x * 0.011 + 1.3) * 16 + Math.sin(x * 0.031) * 5);
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    // sand speckles
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    for (var s = 0; s < 130; s++) {
+      var sx = (s * 137.5) % W;
+      var sy = baseY + 44 + ((s * 71.3) % (H - baseY - 44));
+      ctx.fillStyle = s % 3 === 0 ? "#f0dcb0" : "#4b3620";
+      ctx.fillRect(sx, sy, 2, 1.4);
+    }
+    ctx.restore();
+  }
+
+  function drawCorals(t) {
+    for (var i = 0; i < corals.length; i++) {
+      var co = corals[i];
+      var hue = co.hue + Math.sin(t * 0.3 + co.seed) * 4;
+      ctx.save();
+      ctx.translate(co.x, co.y);
+      for (var b = 0; b < co.branch; b++) {
+        var a = -Math.PI / 2 + (b - (co.branch - 1) / 2) * 0.34 + Math.sin(t * 0.6 + co.seed + b) * 0.04;
+        var len = co.r * (0.65 + 0.35 * Math.sin(co.seed + b * 1.7));
+        ctx.strokeStyle = "hsl(" + hue + ",65%," + (48 + (b % 3) * 6) + "%)";
+        ctx.lineWidth = 7 + (b % 2) * 2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(Math.cos(a) * len * 0.5 + Math.sin(t * 0.5 + b) * 5, Math.sin(a) * len * 0.5, Math.cos(a) * len, Math.sin(a) * len);
+        ctx.stroke();
+        // tips
+        ctx.fillStyle = "rgba(255,220,235,.65)";
+        ctx.beginPath(); ctx.arc(Math.cos(a) * len, Math.sin(a) * len, 3.6, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+    // rocks
+    for (var r = 0; r < rocks.length; r++) {
+      var rk = rocks[r];
+      var rg = ctx.createLinearGradient(rk.x, rk.y - rk.rh, rk.x, rk.y + rk.rh);
+      rg.addColorStop(0, "#3d4a5c"); rg.addColorStop(1, "#1a2433");
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.ellipse(rk.x, rk.y, rk.rw, rk.rh, 0, 0, TAU); ctx.fill();
+    }
+  }
+
+  function drawKelp(t) {
+    for (var i = 0; i < kelp.length; i++) {
+      var k = kelp[i];
+      var baseY = H - 96 + Math.sin(k.x * 0.01) * 10;
+      ctx.save();
+      ctx.translate(k.x, baseY);
+      ctx.strokeStyle = "hsl(" + k.hue + ",52%,34%)";
+      ctx.lineCap = "round";
+      // stem
+      ctx.lineWidth = k.w;
+      ctx.beginPath();
+      var segs = 14;
+      var px = 0, py = 0;
+      ctx.moveTo(0, 0);
+      for (var s = 1; s <= segs; s++) {
+        var f = s / segs;
+        var sw = Math.sin(t * k.sp + k.ph + f * 2.4) * 26 * f;
+        px = sw; py = -k.h * f;
+        ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      // leaves
+      ctx.fillStyle = "hsl(" + k.hue + ",55%,42%)";
+      for (var l = 1; l <= k.n; l++) {
+        var lf = l / (k.n + 0.6);
+        var lx = Math.sin(t * k.sp + k.ph + lf * 2.4) * 26 * lf;
+        var ly = -k.h * lf;
+        var dirL = l % 2 === 0 ? 1 : -1;
+        var sw2 = Math.cos(t * k.sp + k.ph + lf * 2.4);
+        ctx.beginPath();
+        ctx.ellipse(lx + dirL * 15 + sw2 * 3, ly, 17, 5.5, dirL * 0.55 + sw2 * 0.1, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawFish() {
+    for (var i = 0; i < FISH.length; i++) {
+      var f = FISH[i];
+      var ang = Math.atan2(f.vy, f.vx);
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(ang);
+      if (f.vx < 0) ctx.scale(1, -1);
+      var s = f.size;
+      var tail = Math.sin(performance.now() * 0.012 + f.phase) * 0.45;
+      // tail
+      ctx.fillStyle = "hsla(" + f.hue + "," + f.sat + "%," + (f.lit - 12) + "%,.9)";
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.8, 0);
+      ctx.lineTo(-s * 2.0, -s * 0.75 + tail * s);
+      ctx.lineTo(-s * 1.55, 0);
+      ctx.lineTo(-s * 2.0, s * 0.75 + tail * s);
+      ctx.closePath(); ctx.fill();
+      // body
+      var g = ctx.createLinearGradient(0, -s * 0.7, 0, s * 0.7);
+      g.addColorStop(0, "hsla(" + f.hue + "," + f.sat + "%," + (f.lit + 18) + "%,.95)");
+      g.addColorStop(0.55, "hsla(" + f.hue + "," + f.sat + "%," + f.lit + "%,.92)");
+      g.addColorStop(1, "hsla(" + f.hue + "," + f.sat + "%," + (f.lit - 22) + "%,.9)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, s * 1.55, s * 0.72, 0, 0, TAU); ctx.fill();
+      // dorsal fin
+      ctx.fillStyle = "hsla(" + f.hue + "," + f.sat + "%," + (f.lit - 8) + "%,.75)";
+      ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.6); ctx.quadraticCurveTo(-s * 0.5, -s * 1.35, s * 0.45, -s * 0.55); ctx.closePath(); ctx.fill();
+      // eye
+      ctx.fillStyle = "#0b1a26"; ctx.beginPath(); ctx.arc(s * 0.95, -s * 0.12, s * 0.21, 0, TAU); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * 1.02, -s * 0.19, s * 0.08, 0, TAU); ctx.fill();
+      // shine
+      ctx.strokeStyle = "rgba(255,255,255,.42)"; ctx.lineWidth = s * 0.16; ctx.beginPath(); ctx.moveTo(-s * 0.5, -s * 0.38); ctx.quadraticCurveTo(s * 0.2, -s * 0.55, s * 0.8, -s * 0.3); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawShark(t) {
+    var ang = Math.atan2(shark.vy, shark.vx);
+    ctx.save();
+    ctx.translate(shark.x, shark.y);
+    ctx.rotate(ang);
+    if (shark.vx < 0) ctx.scale(1, -1);
+    var s = shark.size;
+    var wag = Math.sin(shark.tail) * 0.4;
+    var g = ctx.createLinearGradient(0, -s * 0.6, 0, s * 0.75);
+    g.addColorStop(0, "#8d9aa8"); g.addColorStop(0.5, "#64717f"); g.addColorStop(1, "#c8d1da");
+    ctx.fillStyle = g;
+    // tail
+    ctx.beginPath();
+    ctx.moveTo(-s * 1.25, 0);
+    ctx.lineTo(-s * 2.15, -s * 1.0 + wag * s);
+    ctx.lineTo(-s * 1.6, 0);
+    ctx.lineTo(-s * 2.05, s * 0.85 + wag * s);
+    ctx.closePath(); ctx.fill();
+    // body
+    ctx.beginPath();
+    ctx.moveTo(s * 1.55, 0);
+    ctx.quadraticCurveTo(s * 0.95, -s * 0.72, s * 0.15, -s * 0.62);
+    ctx.quadraticCurveTo(-s * 0.6, -s * 0.55, -s * 1.25, -s * 0.08);
+    ctx.lineTo(-s * 1.25, s * 0.08);
+    ctx.quadraticCurveTo(-s * 0.6, s * 0.6, s * 0.15, s * 0.58);
+    ctx.quadraticCurveTo(s * 0.95, s * 0.6, s * 1.55, 0);
+    ctx.closePath(); ctx.fill();
+    // dorsal fin
+    ctx.fillStyle = "#5b6876";
+    ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.58); ctx.lineTo(s * 0.05, -s * 1.25); ctx.lineTo(s * 0.5, -s * 0.55); ctx.closePath(); ctx.fill();
+    // pectoral fin
+    ctx.beginPath(); ctx.moveTo(s * 0.42, s * 0.35); ctx.lineTo(-s * 0.05, s * 1.05); ctx.lineTo(s * 0.12, s * 0.42); ctx.closePath(); ctx.fill();
+    // belly
+    ctx.fillStyle = "rgba(240,246,252,.35)";
+    ctx.beginPath(); ctx.ellipse(s * 0.2, s * 0.36, s * 0.85, s * 0.2, 0, 0, TAU); ctx.fill();
+    // gills
+    ctx.strokeStyle = "rgba(30,40,50,.55)"; ctx.lineWidth = 2;
+    for (var g2 = 0; g2 < 3; g2++) { ctx.beginPath(); ctx.arc(s * 0.62 - g2 * 0.14 * s, 0, s * 0.36, -0.7, 0.7); ctx.stroke(); }
+    // eye
+    ctx.fillStyle = "#0b1118"; ctx.beginPath(); ctx.arc(s * 0.95, -s * 0.18, s * 0.13, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * 0.98, -s * 0.22, s * 0.045, 0, TAU); ctx.fill();
+    // mouth
+    ctx.strokeStyle = "rgba(20,25,35,.7)"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(s * 1.52, s * 0.1); ctx.quadraticCurveTo(s * 1.28, s * 0.2, s * 1.12, s * 0.16); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBubbles(dt, t) {
+    bubblesSpawn -= dt;
+    if (bubblesSpawn <= 0 && bubbles.length < 80) {
+      bubbles.push(makeBubble(rand(10, W - 10), H - 60)); bubblesSpawn = 0.14;
+    }
+    for (var i = bubbles.length - 1; i >= 0; i--) {
+      var b = bubbles[i];
+      b.y -= b.sp * dt;
+      b.x += Math.sin(t * 2 + b.ph) * b.wob * dt;
+      if (b.y < 10) { bubbles.splice(i, 1); continue; }
+      ctx.save();
+      ctx.strokeStyle = "rgba(190,240,255,.55)"; ctx.lineWidth = 1;
+      ctx.fillStyle = "rgba(160,225,255,.1)";
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.65)";
+      ctx.beginPath(); ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, b.r * 0.22, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawBursts(dt) {
+    for (var i = bursts.length - 1; i >= 0; i--) {
+      var p = bursts[i];
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 30 * dt;
+      p.life -= dt / p.max;
+      if (p.life <= 0) { bursts.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = "hsla(" + p.hue + ",85%,70%,.9)";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + p.life), 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // ---------------- main loop ----------------
+  var last = performance.now();
+  var elapsed = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    var dt = Math.min((now - last) / 1000, 0.05); last = now; elapsed += dt;
+    updateFish(dt, elapsed);
+    updateShark(dt, elapsed);
+    drawWater(elapsed);
+    drawSand(elapsed);
+    drawCorals(elapsed);
+    drawKelp(elapsed);
+    drawFish();
+    drawShark(elapsed);
+    drawBubbles(dt, elapsed);
+    drawBursts(dt);
+    // glass vignette frame
+    var vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(1,8,18,.55)");
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    hud.textContent = "鱼群 " + FISH.length + " · 被吃 " + eaten + " · 鲨鱼 捕食中";
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

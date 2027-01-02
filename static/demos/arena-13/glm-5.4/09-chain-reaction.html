@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连锁机关 · 手写物理引擎 · 8 关</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12161f; color: #e8ecf4; font: 14px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .panel { position: fixed; right: 16px; top: 62px; width: 258px; background: rgba(16, 20, 30, 0.8); border: 1px solid rgba(255, 255, 255, 0.1);
+           border-radius: 14px; padding: 14px 16px; backdrop-filter: blur(8px); }
+  .panel h1 { margin: 0 0 4px; font-size: 16px; }
+  .panel p { margin: 0; color: #9aa6bd; font-size: 12px; }
+  .kv { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 8px; }
+  .kv span:first-child { color: #9aa6bd; }
+  #replay { margin-top: 12px; width: 100%; padding: 8px 0; border-radius: 9px; border: 1px solid rgba(255, 196, 80, 0.55); background: rgba(255, 196, 80, 0.12);
+            color: #ffd980; font: 700 13px system-ui, "Microsoft YaHei", sans-serif; cursor: pointer; }
+  #replay:hover { background: rgba(255, 196, 80, 0.24); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel">
+  <h1>连锁机关 · 8 关</h1>
+  <p>物理引擎为手写：重力、刚体旋转、碰撞、摩擦、铰链、绳子。放开小球后全程只靠物理推动，顶部关卡灯全部由碰撞检测点亮。</p>
+  <div class="kv"><span>已用时</span><b id="clock">0.0 s</b></div>
+  <div class="kv"><span>已点亮关卡</span><b id="lit">0 / 8</b></div>
+  <button id="replay">重新演示</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var D8 = Math.PI / 180, WW = 1400, WH = 760;
+
+  // ============================ 物理世界 ============================
+  // 质点 + 约束的刚体：每个刚体由 1 个（圆）或 2 个（胶囊）质点组成，质点间用刚杆约束保持距离。
+  // 位置积分用 Verlet；铰链 / 底脚 / 绳子是逐迭代投影；碰撞先推出位置，再在每个子步末统一处理摩擦、反弹与刚体间冲量。
+  function createWorld() {
+    var DT = 1 / 120, G = 1500, ITER = 8;
+    var statics = [], bodies = [], lights = [0, 0, 0, 0, 0, 0, 0, 0], tNow = 0, done = 0;
+    function box(cx, cy, hw, hh, ang, o) {
+      o = o || {};
+      statics.push({ kind: 'box', cx: cx, cy: cy, hw: hw, hh: hh, ang: ang || 0, c: Math.cos(ang || 0), s: Math.sin(ang || 0), id: o.id || '',
+                     st: o.st === undefined ? -1 : o.st, mu: o.mu || 1.5, e: o.e === undefined ? 0.2 : o.e, on: true, tint: o.tint || '' });
+      return statics[statics.length - 1];
+    }
+    function disc(cx, cy, r, o) {
+      o = o || {};
+      statics.push({ kind: 'disc', cx: cx, cy: cy, r: r, id: o.id || '', st: o.st === undefined ? -1 : o.st,
+                     mu: o.mu || 0.3, e: o.e === undefined ? 0.3 : o.e, on: true, sensor: !!o.sensor });
+      return statics[statics.length - 1];
+    }
+    function body(pts, r, m, o) {
+      var b = { parts: [], rods: [], pin: o.pin || null, rope: o.rope || null, m: m, awake: !!o.awake, id: o.id, st: o.st === undefined ? -1 : o.st,
+                mu: o.mu === undefined ? 0.3 : o.mu, e: o.e === undefined ? 0.3 : o.e, stick: o.stick || null, imp: null, roll: 0,
+                len: pts.length === 2 ? Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) : 0 };
+      pts.forEach(function (p) { b.parts.push({ x: p[0], y: p[1], px: p[0], py: p[1], r: r, b: b, cN: null }); });
+      if (pts.length === 2) b.rods.push(b.len);
+      bodies.push(b);
+      return b;
+    }
+    function wake(b) { if (b.awake) return; b.awake = true; b.parts.forEach(function (p) { p.px = p.x; p.py = p.y; }); }
+
+    // ---- 关卡（x 向右，y 向下）----
+    var rampOpt = { st: 0, mu: 0.2, e: 0.15, id: '之字斜坡', tint: 'ramp' };
+    box(700, 746, 700, 6, 0, { tint: 'floor' });  box(-6, 395, 6, 345);  box(700, 44, 700, 5);  box(1398, 395, 6, 345);
+    box(300, 170, 270, 6, 8 * D8, rampOpt);  box(400, 300, 300, 6, -8 * D8, rampOpt);  box(370, 428, 330, 6, 8 * D8, rampOpt);   // 第 1 关
+    box(716, 310, 6, 110);  box(40, 445, 6, 115);
+    box(727, 475, 27, 6, 0, { mu: 0.5, e: 0.05 });                            // 出坡短台
+    box(955, 526, 165, 6, 0, { tint: 'shelf' });                               // 多米诺架子
+    box(1156, 500, 10, 20, 0, { tint: 'shelf' });                              // 托住小球 B 的挑台
+    box(1076, 596, 10, 6);  box(1268, 596, 10, 6);                             // 跷跷板两端限位
+    var prop = box(1266, 575.5, 12, 8, 0, { tint: 'prop' });                   // 跷跷板右端的易脱支撑
+    box(795, 674, 596, 6, -0.074, { st: 5, mu: 0.6, e: 0.2, id: '冲刺坡', tint: 'ramp' });   // 第 6 关
+    box(704, 588, 4, 48, 0, { tint: 'bin' });  box(850, 590, 4, 42, 0, { tint: 'bin' });  box(777, 631, 77, 5, 0, { tint: 'bin' });   // 回收筐
+    var gate = disc(700, 662, 8, { st: 6, id: '旗门', sensor: true });         // 第 7 关
+    var pin = disc(1370, 528, 6, { st: 3, id: '销钉', sensor: true });         // 第 4 关
+    var button = disc(150, 712, 22, { st: 7, id: '按钮', e: 0.1 });            // 第 8 关
+    box(1320, 414, 14, 6);  box(1200, 294, 14, 6);
+
+    var ball = body([[70, 110]], 14, 0.5, { id: '小球', mu: 0.25, e: 0.3 });
+    var dominos = [], i;
+    for (i = 0; i < 14; i++) {                                                  // 第 2 关：14 块多米诺，底脚铰链
+      dominos.push(body([[806 + i * 22, 453], [806 + i * 22, 515]], 5, 3, { id: '多米诺' + (i + 1), st: 1, mu: 40, e: 0.05, stick: { i: 1, x: 806 + i * 22, y: 515 } }));
+    }
+    var ballB = body([[1150, 470]], 10, 0.8, { id: '小球B', mu: 0.2, e: 0.3 });
+    var seesaw = body([[1069, 560], [1275, 560]], 7, 3, { id: '跷跷板', st: 2, pin: { x: 1172, y: 560 }, mu: 1, e: 0.1 });
+    var pend = body([[1320, 540]], 22, 6, { id: '单摆', st: 2, rope: { x: 1320, y: 420, len: 120 }, mu: 1, e: 0.4 });   // 第 3 关
+    var weight = body([[1200, 380]], 26, 14, { id: '配重', rope: { x: 1200, y: 300, len: 80 }, mu: 1, e: 0.1 });         // 第 5 关
+    var ballC = body([[1258, 541]], 12, 1, { id: '小球C', mu: 0.25, e: 0.3 });
+
+    function light(st, id) { if (st >= 0 && !lights[st]) lights[st] = tNow; }
+    function touch(p, o) {
+      if (o === pin) { light(3); if (weight.rope) { weight.rope = null; wake(weight); } }             // 摆锤撞销钉 → 放开配重
+      else if (o === button) { light(7); if (!done) done = tNow; }
+      else if (o === pend) light(2);
+      else if (o === seesaw && p.b === weight) { light(4); if (prop.on) { prop.on = false; wake(seesaw); wake(ballC); } }   // 配重砸中跷跷板
+      else if (o.st >= 0 && o !== seesaw) light(o.st);
+    }
+    function mark(p, nx, ny, e, mu) {
+      if (p.cN) return;
+      p.cN = { x: nx, y: ny, e: e, mu: mu, vn: (p.x - p.px) * nx + (p.y - p.py) * ny };
+    }
+    function shift(p, dx, dy) { p.x += dx; p.y += dy; p.px += dx; p.py += dy; }
+    function collideStatic(p, s) {
+      var nx, ny, pen, dx, dy, d;
+      if (s.kind === 'disc') {
+        dx = p.x - s.cx; dy = p.y - s.cy; d = Math.hypot(dx, dy);
+        if (d >= p.r + s.r) return;
+        if (s.sensor) { touch(p, s); return; }                  // 传感器：只检测，不阻挡
+        if (d < 1e-6) { nx = 0; ny = -1; d = 0; } else { nx = dx / d; ny = dy / d; }
+        pen = p.r + s.r - d;
+      } else {
+        var ox = p.x - s.cx, oy = p.y - s.cy, lx = s.c * ox + s.s * oy, ly = -s.s * ox + s.c * oy;
+        var qx = Math.max(-s.hw, Math.min(s.hw, lx)), qy = Math.max(-s.hh, Math.min(s.hh, ly));
+        dx = lx - qx; dy = ly - qy;
+        var d2 = dx * dx + dy * dy;
+        if (d2 >= p.r * p.r) return;
+        if (d2 > 1e-9) { d = Math.sqrt(d2); nx = dx / d; ny = dy / d; pen = p.r - d; }
+        else {
+          var ex = s.hw - Math.abs(lx), ey = s.hh - Math.abs(ly);
+          if (ex < ey) { nx = lx < 0 ? -1 : 1; ny = 0; pen = ex + p.r; } else { nx = 0; ny = ly < 0 ? -1 : 1; pen = ey + p.r; }
+        }
+        var wx = s.c * nx - s.s * ny, wy = s.s * nx + s.c * ny; nx = wx; ny = wy;
+      }
+      mark(p, nx, ny, s.e, s.mu);
+      shift(p, nx * pen, ny * pen);
+      touch(p, s);
+    }
+    function vsBody(p, B) {
+      var a = B.parts[0], b = B.parts.length > 1 ? B.parts[1] : null, nx, ny, pen, t = 0, min = p.r + a.r, dx, dy, d;
+      if (!b) {
+        dx = p.x - a.x; dy = p.y - a.y; d = Math.hypot(dx, dy);
+        if (d >= min || d < 1e-6) return;
+        nx = dx / d; ny = dy / d; pen = min - d;
+      } else {
+        var ex = b.x - a.x, ey = b.y - a.y, L2 = ex * ex + ey * ey;
+        t = L2 > 1e-9 ? ((p.x - a.x) * ex + (p.y - a.y) * ey) / L2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        dx = p.x - (a.x + ex * t); dy = p.y - (a.y + ey * t); d = Math.hypot(dx, dy);
+        if (d >= min) return;
+        if (d < 1e-6) { nx = -ey; ny = ex; var n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n; d = 0; } else { nx = dx / d; ny = dy / d; }
+        pen = min - d;
+      }
+      var A = p.b;
+      wake(B);
+      if (!A.awake) wake(A);
+      var ka = A.m / (A.m + B.m), kb = 1 - ka;
+      if (!p.cN && A.imp !== B && B.imp !== A) {           // 记下这对刚体的接触，稍后施加一次法向冲量
+        A.imp = B; B.imp = A;
+        p.cN = { x: nx, y: ny, e: Math.min(A.e, B.e), mu: 0, vn: 0, other: B, pa: a, pb: b, t: t };
+      }
+      shift(p, nx * pen * ka, ny * pen * ka);
+      if (b) { shift(a, -nx * pen * kb * (1 - t), -ny * pen * kb * (1 - t)); shift(b, -nx * pen * kb * t, -ny * pen * kb * t); }
+      else shift(a, -nx * pen * kb, -ny * pen * kb);
+      touch(p, B);
+    }
+    function substep() {
+      tNow += DT;
+      bodies.forEach(function (b) {
+        b.imp = null;
+        if (!b.awake) return;
+        b.parts.forEach(function (p) {
+          var vx = (p.x - p.px) * 0.9995, vy = (p.y - p.py) * 0.9995;
+          p.px = p.x; p.py = p.y;
+          p.x += vx; p.y += vy + G * DT * DT;
+          p.cN = null;
+        });
+      });
+      for (var it = 0; it < ITER; it++) {
+        bodies.forEach(function (b) {                        // 约束：刚杆、底脚铰链、转轴、绳子
+          if (!b.awake) return;
+          for (var k = 0; k < b.rods.length; k++) {
+            var a = b.parts[0], c = b.parts[1], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 1e-6, f = (d - b.rods[k]) / d * 0.5;
+            a.x += dx * f; a.y += dy * f; c.x -= dx * f; c.y -= dy * f;
+          }
+          if (b.stick) { var sq = b.parts[b.stick.i]; sq.x += b.stick.x - sq.x; sq.y += b.stick.y - sq.y; }
+          if (b.pin) {
+            if (b.pin.i !== undefined) { var q = b.parts[b.pin.i]; q.x += b.pin.x - q.x; q.y += b.pin.y - q.y; }
+            else {
+              var m0 = b.parts[0], m1 = b.parts[1], cx = (m0.x + m1.x) / 2 - b.pin.x, cy = (m0.y + m1.y) / 2 - b.pin.y;
+              m0.x -= cx; m0.y -= cy; m1.x -= cx; m1.y -= cy;
+            }
+          }
+          if (b.rope) {
+            var r = b.parts[0], rx = r.x - b.rope.x, ry = r.y - b.rope.y, rd = Math.hypot(rx, ry) || 1e-6;
+            if (rd > b.rope.len) { var g = (rd - b.rope.len) / rd; r.x -= rx * g; r.y -= ry * g; }
+          }
+        });
+        bodies.forEach(function (b) {                        // 与静态物的碰撞
+          if (!b.awake) return;
+          b.parts.forEach(function (p) { for (var k = 0; k < statics.length; k++) if (statics[k].on) collideStatic(p, statics[k]); });
+        });
+        for (var i = 0; i < bodies.length; i++) for (var j = i + 1; j < bodies.length; j++) {
+          var A = bodies[i], B = bodies[j];
+          if (!A.awake && !B.awake) continue;
+          A.parts.forEach(function (p) { vsBody(p, B); });
+          B.parts.forEach(function (p) { vsBody(p, A); });
+        }
+      }
+      bodies.forEach(function (b) {                          // 速度：摩擦、反弹、刚体间冲量（每个子步各一次）
+        if (!b.awake) return;
+        b.parts.forEach(function (p) {
+          var n = p.cN;
+          if (!n) return;
+          var vx = p.x - p.px, vy = p.y - p.py;
+          if (n.other) {
+            var B = n.other, a = n.pa, bq = n.pb, tb = n.t, q2 = b.parts.length > 1 ? b.parts[p === b.parts[0] ? 1 : 0] : null;
+            var ta = p === b.parts[1] ? 1 : 0, kA = q2 ? 2 * ((1 - ta) * (1 - ta) + ta * ta) : 1, kB = bq ? 2 * ((1 - tb) * (1 - tb) + tb * tb) : 1;
+            var vax = a.x - a.px, vay = a.y - a.py, vbx = bq ? bq.x - bq.px : vax, vby = bq ? bq.y - bq.py : vay;
+            var vr = (vx - (vax + (vbx - vax) * tb)) * n.x + (vy - (vay + (vby - vay) * tb)) * n.y;
+            if (vr < 0) {
+              var J = -(1 + n.e) * vr / (kA / b.m + kB / B.m);
+              p.px -= n.x * J * (q2 ? 2 * (1 - ta) : 1) / b.m; p.py -= n.y * J * (q2 ? 2 * (1 - ta) : 1) / b.m;
+              if (q2) { q2.px -= n.x * J * 2 * ta / b.m; q2.py -= n.y * J * 2 * ta / b.m; }
+              a.px += n.x * J * 2 * (1 - tb) / B.m; a.py += n.y * J * 2 * (1 - tb) / B.m;
+              if (bq) { bq.px += n.x * J * 2 * tb / B.m; bq.py += n.y * J * 2 * tb / B.m; }
+            }
+            return;
+          }
+          var vn = vx * n.x + vy * n.y, tx = -n.y, ty = n.x, vt = vx * tx + vy * ty;
+          if (n.vn < 0) vn = -n.vn * n.e;
+          vt /= 1 + n.mu * DT;
+          p.px = p.x - (n.x * vn + tx * vt);
+          p.py = p.y - (n.y * vn + ty * vt);
+        });
+      });
+    }
+    return { statics: statics, bodies: bodies, lights: lights, ball: ball, ballB: ballB, ballC: ballC, seesaw: seesaw, pend: pend, weight: weight,
+             dominos: dominos, button: button, gate: gate, pin: pin, wake: wake, substep: substep,
+             time: function () { return tNow; }, doneAt: function () { return done; } };
+  }
+
+  // ============================ 渲染与流程 ============================
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var W = 0, H = 0, SC = 1, OX = 0, OY = 0;
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    SC = Math.min(W / WW, H / WH);
+    OX = (W - WW * SC) / 2; OY = (H - WH * SC) / 2;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var STAGES = ['之字斜坡', '多米诺', '单摆', '释放配重', '落物砸跷跷板', '冲刺坡', '旗门', '按钮'];
+  var world = createWorld(), acc = 0, released = false, endT = 0;
+  var clockEl = document.getElementById('clock'), litEl = document.getElementById('lit');
+  document.getElementById('replay').addEventListener('click', reset);
+  function reset() { world = createWorld(); acc = 0; released = false; endT = 0; }
+
+  function rr(x, y, w, h, r) {
+    r = Math.min(r, h / 2, w / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function ballShape(x, y, r, base, hi) {
+    var g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    g.addColorStop(0, hi); g.addColorStop(1, base);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  function capsule(a, b, r, base, hi) {
+    ctx.lineCap = 'round';
+    ctx.lineWidth = r * 2; ctx.strokeStyle = base;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.lineWidth = r * 0.7; ctx.strokeStyle = hi;
+    ctx.beginPath(); ctx.moveTo(a.x - r * 0.35, a.y - r * 0.35); ctx.lineTo(b.x - r * 0.35, b.y - r * 0.35); ctx.stroke();
+  }
+  var TINT = { ramp: ['#3f8f86', '#6fc4b6'], shelf: ['#5a6274', '#8b95ab'], bin: ['#4b5568', '#7b87a0'], prop: ['#b5893c', '#e0b45e'], floor: ['#39414f', '#59657a'] };
+
+  function draw() {
+    ctx.fillStyle = '#151a24';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(OX, OY);
+    ctx.scale(SC, SC);
+    ctx.fillStyle = '#1b2130';
+    ctx.fillRect(0, 50, WW, WH - 50);
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)'; ctx.lineWidth = 1;                 // 蓝图网格
+    ctx.beginPath();
+    for (var gx = 0; gx <= WW; gx += 50) { ctx.moveTo(gx, 50); ctx.lineTo(gx, WH); }
+    for (var gy = 50; gy <= WH; gy += 50) { ctx.moveTo(0, gy); ctx.lineTo(WW, gy); }
+    ctx.stroke();
+
+    world.statics.forEach(function (s) {                                           // 静态物
+      if (!s.on) return;
+      if (s.kind === 'disc') {
+        if (s === world.button) {
+          ctx.fillStyle = '#2b3242'; rr(s.cx - 34, s.cy + 12, 68, 16, 5); ctx.fill();
+          var lit = !!world.lights[7], g = ctx.createRadialGradient(s.cx - 6, s.cy - 8, 3, s.cx, s.cy, s.r);
+          g.addColorStop(0, lit ? '#ff9a9a' : '#ff7a6e'); g.addColorStop(1, lit ? '#9c1f1a' : '#c0261c');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(s.cx, s.cy + (lit ? 5 : 0), s.r, Math.PI, 0); ctx.closePath(); ctx.fill();
+        } else if (s === world.gate) {
+          ctx.strokeStyle = '#8b95ab'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(s.cx, s.cy + 12); ctx.lineTo(s.cx, s.cy - 26); ctx.stroke();
+          ctx.fillStyle = world.lights[6] ? '#ffd050' : '#59657a';
+          ctx.beginPath(); ctx.moveTo(s.cx, s.cy - 26); ctx.lineTo(s.cx + 22, s.cy - 19); ctx.lineTo(s.cx, s.cy - 12); ctx.closePath(); ctx.fill();
+        } else {
+          ctx.fillStyle = world.lights[3] ? '#ffd050' : '#8b95ab';
+          ctx.beginPath(); ctx.arc(s.cx, s.cy, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#8b95ab'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(s.cx, s.cy - 6); ctx.lineTo(s.cx, s.cy - 40); ctx.stroke();
+        }
+        return;
+      }
+      var col = TINT[s.tint] || ['#4a5263', '#727d94'];
+      ctx.save(); ctx.translate(s.cx, s.cy); ctx.rotate(s.ang);
+      ctx.fillStyle = col[0]; rr(-s.hw, -s.hh, s.hw * 2, s.hh * 2, Math.min(5, s.hh)); ctx.fill();
+      ctx.fillStyle = col[1]; rr(-s.hw, -s.hh, s.hw * 2, Math.min(2.5, s.hh), 1); ctx.fill();
+      ctx.restore();
+    });
+
+    ctx.fillStyle = '#39414f';                                                     // 跷跷板支座
+    ctx.beginPath(); ctx.moveTo(1172, 560); ctx.lineTo(1150, 660); ctx.lineTo(1194, 660); ctx.closePath(); ctx.fill();
+
+    world.bodies.forEach(function (b) {                                            // 动态刚体
+      var p0 = b.parts[0], p1 = b.parts[1];
+      if (b.rope) {
+        ctx.strokeStyle = 'rgba(230,220,190,0.8)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(b.rope.x, b.rope.y); ctx.lineTo(p0.x, p0.y); ctx.stroke();
+      }
+      if (p1) {
+        if (b === world.seesaw) capsule(p0, p1, p0.r, '#8a5a2b', '#c98b4a');
+        else capsule(p0, p1, p0.r, '#e9e2cf', '#fbf7ec');
+        return;
+      }
+      if (b === world.ball) { b.roll += (p0.x - p0.px) / p0.r; ballShape(p0.x, p0.y, p0.r, '#1f6fd0', '#9fd0ff'); }
+      else if (b === world.ballB) ballShape(p0.x, p0.y, p0.r, '#d9651c', '#ffc08a');
+      else if (b === world.ballC) ballShape(p0.x, p0.y, p0.r, '#2f9a4e', '#a8f0b8');
+      else if (b === world.weight) ballShape(p0.x, p0.y, p0.r, '#23262e', '#7a8190');
+      else ballShape(p0.x, p0.y, p0.r, '#6a3fa0', '#c9a8ff');
+      if (b === world.ball || b === world.weight) {                                // 滚动标记
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.beginPath(); ctx.arc(p0.x + Math.cos(b.roll) * p0.r * 0.55, p0.y + Math.sin(b.roll) * p0.r * 0.55, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    if (!released) {                                                               // 放球倒计时
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.font = '600 15px system-ui, "Microsoft YaHei", sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('准备放开小球…', 100, 100);
+    }
+
+    var done = !!world.doneAt(), t = world.time();                                 // 顶部关卡灯
+    ctx.textAlign = 'center';
+    for (var k = 0; k < 8; k++) {
+      var cx = 175 * k + 87.5, on = !!world.lights[k];
+      ctx.beginPath(); ctx.arc(cx, 22, 10, 0, Math.PI * 2);
+      ctx.fillStyle = on ? '#ffd050' : '#2b3242'; ctx.fill();
+      ctx.strokeStyle = on ? '#fff0b8' : '#4a5263'; ctx.lineWidth = 2; ctx.stroke();
+      if (on) { ctx.fillStyle = '#5a3c00'; ctx.font = '800 11px system-ui, sans-serif'; ctx.fillText('✓', cx, 26); }
+      ctx.fillStyle = on ? '#ffe9a8' : '#7b87a0'; ctx.font = '600 12px system-ui, "Microsoft YaHei", sans-serif';
+      ctx.fillText(STAGES[k], cx, 44);
+    }
+
+    var on7 = !!world.lights[7];                                                   // 「完成！」灯牌
+    ctx.fillStyle = '#232836'; rr(62, 586, 236, 64, 12); ctx.fill();
+    ctx.strokeStyle = on7 ? '#ffd050' : '#4a5263'; ctx.lineWidth = 3; rr(62, 586, 236, 64, 12); ctx.stroke();
+    for (k = 0; k < 10; k++) {
+      var bx = 76 + k * 23.2, chase = on7 && ((k + Math.floor(t * 10)) % 3 === 0);
+      ctx.beginPath(); ctx.arc(bx, on7 && false ? 0 : 594, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = chase ? '#fff4c2' : (on7 ? '#ffb43c' : '#3a4152'); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, 642, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.font = '800 34px system-ui, "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = on7 ? '#ffe14d' : '#3f4758';
+    ctx.shadowColor = on7 ? 'rgba(255,209,80,0.9)' : 'transparent'; ctx.shadowBlur = on7 ? 18 : 0;
+    ctx.fillText('完成！', 180, 630);
+    ctx.shadowBlur = 0;
+    if (on7) {
+      ctx.font = '600 13px system-ui, "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#ffe9a8';
+      ctx.fillText('8 关全部点亮 · 用时 ' + world.doneAt().toFixed(1) + ' 秒', 180, 676);
+    }
+    ctx.restore();
+
+    clockEl.textContent = t.toFixed(1) + ' s';
+    litEl.textContent = world.lights.filter(function (x) { return x; }).length + ' / 8';
+  }
+
+  var last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    acc += Math.min(0.05, (now - last) / 1000);
+    last = now;
+    while (acc >= 1 / 120) {                       // 固定步长：物理结果与帧率无关
+      acc -= 1 / 120;
+      if (!released && world.time() >= 1.0) { released = true; world.wake(world.ball); }
+      world.substep();
+    }
+    if (world.doneAt() && !endT) endT = now;
+    if (released && ((endT && now - endT > 6000) || world.time() > 40)) reset();
+    draw();
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>果冻冲击与造浪水槽</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070b14; color: #e6eefc; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  .tabs { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px; background: rgba(10,18,32,.82); border: 1px solid rgba(120,170,255,.25); border-radius: 99px; backdrop-filter: blur(12px); z-index: 5; }
+  .tab { padding: 8px 22px; border-radius: 99px; font-size: 13px; color: #9fb4d6; cursor: pointer; transition: all .2s; border: 0; background: transparent; font-weight: 600; }
+  .tab.on { background: linear-gradient(135deg, #ff9a6c, #ff6a8e); color: #1b0b10; }
+  .panel { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: rgba(10,18,32,.84); border: 1px solid rgba(120,170,255,.22); border-radius: 16px; backdrop-filter: blur(12px); box-shadow: 0 14px 40px rgba(0,0,0,.4); z-index: 5; flex-wrap: nowrap; max-width: 96vw; overflow-x: auto; }
+  .ctl { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: #9fb4d6; white-space: nowrap; }
+  .ctl input[type=range] { width: 98px; accent-color: #ff9a6c; }
+  .ctl output { font-family: ui-monospace, Consolas, monospace; color: #ffd9b8; min-width: 34px; text-align: right; }
+  .btn { border: 1px solid rgba(130,180,255,.32); background: rgba(22,38,64,.9); color: #dceaff; border-radius: 9px; padding: 7px 12px; font-size: 12px; cursor: pointer; white-space: nowrap; transition: all .15s; }
+  .btn:hover { border-color: #ffb38a; color: #fff; }
+  .btn.primary { background: linear-gradient(135deg, #ff9a6c, #ff6a8e); color: #1b0b10; border-color: #ffa98a; font-weight: 700; }
+  .hud { position: fixed; left: 18px; top: 16px; font-size: 11.5px; color: #7e95b8; line-height: 1.8; z-index: 4; pointer-events: none; }
+  .hud b { color: #cfe2ff; font-family: ui-monospace, Consolas, monospace; }
+  .legend { position: fixed; right: 18px; top: 16px; text-align: right; font-size: 11.5px; color: #8fa7c8; line-height: 1.85; z-index: 4; pointer-events: none; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .title { position: fixed; left: 18px; bottom: 92px; font-size: 11px; letter-spacing: .18em; color: rgba(160,190,230,.5); z-index: 4; pointer-events: none; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="hud" id="hud"></div>
+<div class="legend" id="legend"></div>
+<div class="tabs"><button class="tab on" data-scene="jelly">果冻冲击</button><button class="tab" data-scene="tank">造浪水槽</button></div>
+<div class="title" id="title">SCENE 01 · JELLY IMPACT</div>
+<div class="panel" id="jellyPanel">
+  <div class="ctl">软硬 <input type="range" id="jStiff" min="0.4" max="2" step="0.05" value="1"><output id="jStiffO">1.00</output></div>
+  <div class="ctl">结实度 <input type="range" id="jTough" min="0.5" max="2.5" step="0.05" value="1.7"><output id="jToughO">1.70</output></div>
+  <div class="ctl">球重 <input type="range" id="jMass" min="1" max="4" step="0.1" value="1.5"><output id="jMassO">1.5</output></div>
+  <div class="ctl">高度 <input type="range" id="jDrop" min="120" max="360" step="10" value="180"><output id="jDropO">180</output></div>
+  <button class="btn primary" id="jDropBtn">落下重球</button>
+  <button class="btn" id="jOffBtn">偏心冲击</button>
+  <button class="btn" id="jResetBtn">重置</button>
+</div>
+<div class="panel hide" id="tankPanel">
+  <div class="ctl">浪高 <input type="range" id="tAmp" min="0" max="70" step="1" value="42"><output id="tAmpO">42</output></div>
+  <div class="ctl">频率 <input type="range" id="tFreq" min="0.3" max="1.2" step="0.02" value="0.62"><output id="tFreqO">0.62</output></div>
+  <button class="btn primary" id="tWaveBtn">开始造浪</button>
+  <button class="btn" id="tAddBtn">加一颗球</button>
+  <button class="btn" id="tResetBtn">重置</button>
+</div>
+<script>
+(function () {
+  "use strict";
+  var cvs = document.getElementById("cv"), ctx = cvs.getContext("2d");
+  var W = 0, H = 0, DPR = 1, VW = 1200, VH = 700, scale = 1, ox = 0, oy = 0;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5); W = innerWidth; H = innerHeight;
+    cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
+    scale = Math.min(W / VW, H / VH); ox = (W - VW * scale) / 2; oy = (H - VH * scale) / 2;
+  }
+  window.addEventListener("resize", resize); resize();
+  function setScene() { ctx.setTransform(DPR * scale, 0, 0, DPR * scale, DPR * ox, DPR * oy); }
+  function rr(g, x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function mixC(c1, c2, u) { return "rgb(" + Math.round(lerp(c1[0], c2[0], u)) + "," + Math.round(lerp(c1[1], c2[1], u)) + "," + Math.round(lerp(c1[2], c2[2], u)) + ")"; }
+  function rng(seed) { var s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  var scene = "jelly";
+
+  // ======================================================================
+  // SCENE A: JELLY
+  // ======================================================================
+  var COLS = 11, ROWS = 8, SX = 27, SY = 27;
+  var FLOOR_Y = 532, JELLY_CX = 600, PED_L = 340, PED_R = 860;
+  var J = null;
+  function initJelly() {
+    J = { pts: [], springs: [], quads: [], ball: null, chunks: [], drops: [], cracks: [], shake: 0, time: 0, sinceImpact: 99, impact: null, mode: "center", stress: 0, broken: false, slow: 0, lastX: JELLY_CX };
+    var left = JELLY_CX - (COLS - 1) * SX / 2, top = FLOOR_Y - (ROWS - 1) * SY;
+    for (var r = 0; r < ROWS; r++) {
+      J.pts.push([]);
+      for (var c = 0; c < COLS; c++) {
+        var u = 0.5 + (c / (COLS - 1) - 0.5) * 0.35;
+        J.pts[r].push({ x: left + c * SX, y: top + r * SY, px: left + c * SX, py: top + r * SY, vx: 0, vy: 0, hx: left + c * SX, hy: top + r * SY, alive: true, row: r, col: c, seed: r * 13 + c * 7 });
+        var p = J.pts[r][c]; p.x += (u - 0.5) * 0.5; p.y -= 0;
+        p.x = lerp(p.x, JELLY_CX + (p.x - JELLY_CX) * 1.0, 0); p.hx = p.x; p.hy = p.y;
+      }
+    }
+    function addSpring(a, b, kf) { J.springs.push({ a: a, b: b, len: Math.hypot(a.hx - b.hx, a.hy - b.hy), k: kf }); }
+    for (var r2 = 0; r2 < ROWS; r2++) for (var c2 = 0; c2 < COLS; c2++) {
+      var p = J.pts[r2][c2];
+      if (c2 + 1 < COLS) addSpring(p, J.pts[r2][c2 + 1], 1);
+      if (r2 + 1 < ROWS) addSpring(p, J.pts[r2 + 1][c2], 1);
+      if (c2 + 1 < COLS && r2 + 1 < ROWS) { addSpring(p, J.pts[r2 + 1][c2 + 1], 0.35); addSpring(J.pts[r2][c2 + 1], J.pts[r2 + 1][c2], 0.35); }
+    }
+    J.springs.forEach(function (s) { s.broken = false; });
+    spawnBall(0);
+  }
+  function spawnBall(offset) {
+    var stiff = Number(document.getElementById("jStiff").value);
+    var mass = Number(document.getElementById("jMass").value);
+    var drop = Number(document.getElementById("jDrop").value);
+    var x = JELLY_CX + offset;
+    J.ball = { x: x, y: FLOOR_Y - (ROWS - 1) * SY - drop, vx: 0, vy: 0, r: 43, mass: mass, landed: false, alive: true, rot: 0, contact: 0 };
+    J.lastX = x; J.sinceImpact = 99; J.impact = null;
+  }
+  function jellyStep(dt) {
+    var stiff = Number(document.getElementById("jStiff").value);
+    var tough = Number(document.getElementById("jTough").value);
+    var g = 1500;
+    var k = clamp(stiff, 0.4, 2);
+    var alivePts = [];
+    J.pts.forEach(function (row) { row.forEach(function (p) { if (p.alive) alivePts.push(p); }); });
+    // predict
+    for (var i = 0; i < alivePts.length; i++) { var p = alivePts[i]; p.px = p.x; p.py = p.y; p.vy += g * dt; p.vx *= 0.999; p.x += p.vx * dt; p.y += p.vy * dt; }
+    var b = J.ball;
+    if (b && b.alive) { b.px = b.x; b.py = b.y; b.vy += g * 1.12 * dt; b.vx *= 0.999; b.x += b.vx * dt; b.y += b.vy * dt; }
+    var contacts = 0, maxPen = 0, hitX = 0, hitY = 0, relSpeed = 0;
+    var massFactor = clamp((b && b.mass || 1.5) / 1.5, 0.6, 2.6);
+    function ballPush(allowBall) {
+      if (!b || !b.alive) return;
+      for (var j = 0; j < alivePts.length; j++) {
+        var q = alivePts[j]; var dx = q.x - b.x, dy = q.y - b.y; var d = Math.hypot(dx, dy); var minD = b.r + 9;
+        if (d < minD && d > 0.001) {
+          var nx = dx / d, ny = dy / d; var pen = minD - d;
+          q.x += nx * pen * 0.7; q.y += ny * pen * 0.7;
+          if (allowBall) {
+            contacts++;
+            b.x -= nx * pen * 0.085 / massFactor; b.y -= ny * pen * 0.085 / massFactor;
+            q.vx += (b.vx - q.vx) * 0.02; q.vy += (b.vy - q.vy) * 0.03;
+            var rs = Math.hypot(q.vx - b.vx, q.vy - b.vy); if (rs > relSpeed) relSpeed = rs;
+            if (pen > maxPen) { maxPen = pen; hitX = q.x; hitY = q.y; }
+          }
+        }
+      }
+    }
+    ballPush(true);
+    // PBD distance + volume constraints
+    var A0 = (COLS - 1) * SX * (ROWS - 1) * SY;
+    for (var it = 0; it < 5; it++) {
+      for (var s = 0; s < J.springs.length; s++) {
+        var sp = J.springs[s]; if (sp.broken || !sp.a.alive || !sp.b.alive) continue;
+        var a = sp.a, c = sp.b; var dx = c.x - a.x, dy = c.y - a.y; var d = Math.hypot(dx, dy) || 1e-6;
+        var diff = (d - sp.len) / d * 0.5 * sp.k * Math.min(1.6, 0.45 + k * 0.45);
+        a.x += dx * diff; a.y += dy * diff; c.x -= dx * diff; c.y -= dy * diff;
+      }
+      if (!J.broken) {
+        var boundary = [];
+        for (var c1 = 0; c1 < COLS; c1++) boundary.push(J.pts[0][c1]);
+        for (var r1 = 1; r1 < ROWS; r1++) boundary.push(J.pts[r1][COLS - 1]);
+        for (var c2 = COLS - 2; c2 >= 0; c2--) boundary.push(J.pts[ROWS - 1][c2]);
+        for (var r2 = ROWS - 2; r2 >= 1; r2--) boundary.push(J.pts[r2][0]);
+        var area = 0, cx = 0, cy = 0, n = boundary.length;
+        for (var q1 = 0; q1 < n; q1++) { var p1 = boundary[q1], p2 = boundary[(q1 + 1) % n]; var cr = p1.x * p2.y - p2.x * p1.y; area += cr; cx += (p1.x + p2.x) * cr; cy += (p1.y + p2.y) * cr; }
+        area *= 0.5; cx /= (6 * area); cy /= (6 * area);
+        var corr = clamp((A0 - Math.abs(area)) / A0, -0.12, 0.22) * 0.05;
+        for (var q2 = 0; q2 < alivePts.length; q2++) { var pp = alivePts[q2]; pp.x += (pp.x - cx) * corr; pp.y += (pp.y - cy) * corr; }
+      }
+      // bounds & re-push out of ball (particles only)
+      for (var q3 = 0; q3 < alivePts.length; q3++) {
+        var pp2 = alivePts[q3];
+        if (pp2.y > FLOOR_Y) pp2.y = FLOOR_Y;
+        if (pp2.y < 160) pp2.y = 160;
+        if (pp2.x < PED_L + 8) pp2.x = PED_L + 8;
+        if (pp2.x > PED_R - 8) pp2.x = PED_R - 8;
+      }
+      ballPush(false);
+    }
+    // velocities from PBD positions
+    for (var i2 = 0; i2 < alivePts.length; i2++) {
+      var p3 = alivePts[i2];
+      var nvx = (p3.x - p3.px) / dt, nvy = (p3.y - p3.py) / dt;
+      var spd = Math.hypot(nvx, nvy); if (spd > 900) { nvx = nvx / spd * 900; nvy = nvy / spd * 900; }
+      p3.vx = nvx * 0.985; p3.vy = nvy * 0.985;
+      if (p3.y >= FLOOR_Y - 0.5) p3.vx *= 0.86;
+    }
+    if (b && b.alive) {
+      b.vx = (b.x - b.px) / dt * 0.995; b.vy = (b.y - b.py) / dt * 0.995;
+      var bsp = Math.hypot(b.vx, b.vy); if (bsp > 1600) { b.vx = b.vx / bsp * 1600; b.vy = b.vy / bsp * 1600; }
+      if (contacts > 0) { b.vx *= 0.985; }
+      b.rot += b.vx * dt / b.r;
+      // pedestal floor
+      if (b.y + b.r > FLOOR_Y && b.x > PED_L - 10 && b.x < PED_R + 10) {
+        b.y = FLOOR_Y - b.r;
+        if (b.vy > 0) b.vy = -b.vy * 0.28;
+        b.vx *= 0.9;
+        if (Math.abs(b.vy) < 45) { b.vy = 0; b.vx *= 0.93; b.landed = true; }
+      } else if (b.y + b.r > FLOOR_Y) { b.y = FLOOR_Y - b.r; if (b.vy > 0) b.vy *= -0.25; b.vx *= 0.95; }
+      if (b.y > 760 || b.x < 60 || b.x > 1140) b.alive = false;
+    }
+    // impact event
+    if (maxPen > 1.5 && b && b.alive) {
+      J.stress = Math.max(J.stress, relSpeed * 0.08);
+      if (!J.impact || J.time - J.impact.t > 0.7) {
+        J.impact = { t: J.time, x: hitX, y: hitY, power: clamp(relSpeed / 110, 0.2, 2.2) };
+        J.shake = Math.min(16, 5 + relSpeed * 0.04);
+        for (var kk = 0; kk < 10; kk++) { var ang = -Math.random() * Math.PI; var ssp = 60 + Math.random() * 160; J.drops.push({ x: hitX, y: hitY, vx: Math.cos(ang) * ssp, vy: Math.sin(ang) * ssp - 40, r: 2 + Math.random() * 3.5, life: 0.6 + Math.random() * 0.4, max: 1 }); }
+        if (!J.broken && b.mass * J.impact.power > 2.55 * tough) J.impact.pendingCrack = true;
+      }
+    }
+    if (!J.broken && J.impact && J.impact.pendingCrack) { J.impact.pendingCrack = false; crackJelly(J.impact.x, tough); }
+    J.stress *= 0.96;
+    // chunks (detached jelly)
+    for (var ci = J.chunks.length - 1; ci >= 0; ci--) {
+      var ch = J.chunks[ci]; ch.vy += g * dt; ch.x += ch.vx * dt; ch.y += ch.vy * dt; ch.rot = (ch.rot || 0) + (ch.vr || 0) * dt;
+      if (ch.y > FLOOR_Y - ch.r * 0.5) { ch.y = FLOOR_Y - ch.r * 0.5; if (ch.vy > 0) ch.vy *= -0.25; ch.vx *= 0.86; }
+      ch.vr = (ch.vr || 0) * 0.98; ch.life = Math.min(1, (ch.life || 0.5) + dt * 3);
+    }
+    for (var di = J.drops.length - 1; di >= 0; di--) { var d = J.drops[di]; d.vy += g * dt; d.x += d.vx * dt; d.y += d.vy * dt; if (d.y > FLOOR_Y) { d.y = FLOOR_Y; d.vy *= -0.3; d.vx *= 0.6; } d.life -= dt; if (d.life <= 0) J.drops.splice(di, 1); }
+    J.shake *= 0.88;
+    // continuous auto re-drop if ball left
+    if (J.mode === "continuous") { if (!b || !b.alive || (b.landed && Math.abs(b.vx) < 6 && J.time - (J.impact ? J.impact.t : 0) > 1.4)) { J.autoT = (J.autoT || 0) + dt; if (J.autoT > 0.9) { J.autoT = 0; J.modeCount = (J.modeCount || 0) + 1; spawnBall(J.modeCount % 2 ? 86 : -72); } } }
+  }
+
+  function crackJelly(ix, tough) {
+    J.broken = true;
+    var crackX = clamp(ix, JELLY_CX - 90, JELLY_CX + 90);
+    // break springs crossing crackX and detach the smaller side near impact
+    var leftCount = 0, rightCount = 0;
+    J.pts.forEach(function (row) { row.forEach(function (p) { if (p.alive) { if (p.x < crackX) leftCount++; else rightCount++; } }); });
+    var detachRight = (ix >= JELLY_CX) ? (rightCount <= leftCount) : (leftCount < rightCount);
+    // if ball hits edge, detach chunk near ball side; if centered, detach a wedge on the nearer side
+    detachRight = ix >= JELLY_CX;
+    J.springs.forEach(function (sp) {
+      if (!sp.a.alive || !sp.b.alive) return;
+      var xa = sp.a.x, xb = sp.b.x;
+      if ((xa - crackX) * (xb - crackX) <= 0) sp.broken = true;
+    });
+    J.cracks.push({ x: crackX, seed: Math.floor(ix * 7 + 13), t: J.time });
+    var count = 0;
+    J.pts.forEach(function (row) { row.forEach(function (p) {
+      if (!p.alive) return;
+      if ((detachRight && p.x > crackX) || (!detachRight && p.x < crackX)) {
+        p.alive = false; count++;
+        if (count % 2 === 0) J.chunks.push({ x: p.x, y: p.y, vx: (p.x - ix) * 2.2 + (detachRight ? 70 : -70), vy: -30 - Math.random() * 60, r: 12 + Math.random() * 7, life: 0.4, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 8 });
+      }
+    }); });
+    J.shake = 12;
+  }
+  function drawJelly() {
+    // background
+    var bg = ctx.createLinearGradient(0, 0, 0, VH);
+    bg.addColorStop(0, "#0b1020"); bg.addColorStop(0.55, "#141225"); bg.addColorStop(1, "#090b13");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, VW, VH);
+    var rg = ctx.createRadialGradient(600, 330, 30, 600, 360, 520);
+    rg.addColorStop(0, "rgba(255,130,90,.17)"); rg.addColorStop(0.5, "rgba(120,80,200,.08)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, VW, VH);
+    // floor glow
+    var fg = ctx.createLinearGradient(0, 590, 0, 700);
+    fg.addColorStop(0, "rgba(255,170,130,.06)"); fg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = fg; ctx.fillRect(0, 590, VW, 110);
+    // pedestal
+    var pg = ctx.createLinearGradient(0, PED_L ? 532 : 0, 0, 590);
+    pg.addColorStop(0, "#4a5270"); pg.addColorStop(0.2, "#2b3148"); pg.addColorStop(1, "#141826");
+    ctx.fillStyle = pg;
+    rr(ctx, PED_L, 532, PED_R - PED_L, 58, 12); ctx.fill();
+    ctx.fillStyle = "rgba(255,210,180,.16)"; rr(ctx, PED_L + 12, 534, PED_R - PED_L - 24, 4, 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,140,110,.25)"; ctx.beginPath(); ctx.ellipse(600, 532, 250, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(600, 380); ctx.translate((Math.random() - 0.5) * J.shake, (Math.random() - 0.5) * J.shake); ctx.translate(-600, -380);
+    // jelly body shadow
+    ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(600, 534, 165, 14, 0, 0, Math.PI * 2); ctx.fill();
+    // ---- jelly quads ----
+    var alive = 0; J.pts.forEach(function (row) { row.forEach(function (p) { if (p.alive) alive++; }); });
+    var fillGrad = ctx.createLinearGradient(0, 300, 0, 540);
+    fillGrad.addColorStop(0, "rgba(255,160,110,.55)"); fillGrad.addColorStop(0.5, "rgba(255,92,120,.50)"); fillGrad.addColorStop(1, "rgba(210,50,110,.55)");
+    ctx.save();
+    // outer soft glow
+    ctx.shadowColor = "rgba(255,110,110,.65)"; ctx.shadowBlur = 26;
+    for (var r = 0; r < ROWS - 1; r++) for (var c = 0; c < COLS - 1; c++) {
+      var p00 = J.pts[r][c], p10 = J.pts[r][c + 1], p11 = J.pts[r + 1][c + 1], p01 = J.pts[r + 1][c];
+      if (!(p00.alive && p10.alive && p11.alive && p01.alive)) continue;
+      ctx.beginPath(); ctx.moveTo(p00.x, p00.y); ctx.lineTo(p10.x, p10.y); ctx.lineTo(p11.x, p11.y); ctx.lineTo(p01.x, p01.y); ctx.closePath();
+      ctx.fillStyle = fillGrad; ctx.fill();
+      ctx.shadowBlur = 0;
+      // per-quad top-left lighting
+      var lx = (p00.x + p10.x) / 2, ly = (p00.y + p10.y) / 2, ux2 = (p01.x + p11.x) / 2, uy2 = (p01.y + p11.y) / 2;
+      var g2 = ctx.createLinearGradient(lx, ly, ux2, uy2);
+      g2.addColorStop(0, "rgba(255,225,170,.20)"); g2.addColorStop(1, "rgba(120,20,80,.10)");
+      ctx.fillStyle = g2; ctx.fill();
+      // subtle edge highlight
+      ctx.strokeStyle = "rgba(255,200,170,.10)"; ctx.lineWidth = 1; ctx.stroke();
+      // inner glow dot
+      ctx.fillStyle = "rgba(255,235,200,.35)"; ctx.beginPath(); ctx.arc((p00.x + p10.x + p11.x + p01.x) / 4 + Math.sin(r * 2 + c) * 3, (p00.y + p10.y + p11.y + p01.y) / 4, 1.4, 0, Math.PI * 2); ctx.fill();
+    }
+    // boundary outline (intact lattice perimeter)
+    if (!J.broken) {
+      ctx.beginPath();
+      var first = true;
+      for (var c3 = 0; c3 < COLS; c3++) { var p = J.pts[0][c3]; if (first) { ctx.moveTo(p.x, p.y); first = false; } else ctx.lineTo(p.x, p.y); }
+      for (var r3 = 1; r3 < ROWS; r3++) { var p3 = J.pts[r3][COLS - 1]; ctx.lineTo(p3.x, p3.y); }
+      for (var c4 = COLS - 2; c4 >= 0; c4--) { var p4 = J.pts[ROWS - 1][c4]; ctx.lineTo(p4.x, p4.y); }
+      for (var r4 = ROWS - 2; r4 >= 1; r4--) { var p5 = J.pts[r4][0]; ctx.lineTo(p5.x, p5.y); }
+      ctx.closePath();
+      ctx.strokeStyle = "rgba(255,220,190,.55)"; ctx.lineWidth = 3; ctx.shadowColor = "rgba(255,150,110,.9)"; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+    // specular glints
+    ctx.save(); ctx.globalAlpha = J.broken ? 0 : 0.55;
+    var glintY = 330 + Math.sin(J.time * 2) * 2;
+    var gg = ctx.createRadialGradient(548, glintY, 2, 548, glintY, 46); gg.addColorStop(0, "rgba(255,255,255,.8)"); gg.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.ellipse(548, glintY, 44, 20, -0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // cracks
+    J.cracks.forEach(function (cr) {
+      ctx.save(); ctx.strokeStyle = "rgba(255,245,235,.85)"; ctx.lineWidth = 2.2; ctx.shadowColor = "#fff"; ctx.shadowBlur = 8;
+      ctx.beginPath();
+      var r0 = rng(cr.seed);
+      var y0 = FLOOR_Y - (ROWS - 1) * SY + 4;
+      ctx.moveTo(cr.x, y0);
+      for (var y = y0; y < FLOOR_Y + 2; y += 16) ctx.lineTo(cr.x + (r0() - 0.5) * 28, y);
+      ctx.stroke();
+      // small branches
+      for (var k = 0; k < 3; k++) { var by = y0 + 30 + r0() * 140; var sgn = r0() < 0.5 ? -1 : 1; ctx.beginPath(); ctx.moveTo(cr.x, by); ctx.lineTo(cr.x + sgn * (18 + r0() * 26), by + 14 + r0() * 16); ctx.stroke(); }
+      ctx.restore();
+    });
+    // detached chunks
+    J.chunks.forEach(function (ch) {
+      ctx.save(); ctx.translate(ch.x, ch.y); ctx.rotate(ch.rot || 0);
+      var cg = ctx.createRadialGradient(-ch.r * 0.3, -ch.r * 0.3, 2, 0, 0, ch.r);
+      cg.addColorStop(0, "rgba(255,220,180,.95)"); cg.addColorStop(0.5, "rgba(255,120,130,.85)"); cg.addColorStop(1, "rgba(180,40,100,.85)");
+      ctx.fillStyle = cg; ctx.beginPath();
+      for (var i = 0; i < 7; i++) { var a = i / 7 * Math.PI * 2; var rad = ch.r * (0.82 + 0.18 * Math.sin(i * 2.7 + (ch.seed || 1))); if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.ellipse(-ch.r * 0.28, -ch.r * 0.3, ch.r * 0.26, ch.r * 0.14, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+    // droplets
+    J.drops.forEach(function (d) { ctx.globalAlpha = clamp(d.life * 1.6, 0, 1); ctx.fillStyle = "rgba(255,160,140,.9)"; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill(); });
+    ctx.globalAlpha = 1;
+    // ball
+    var b = J.ball;
+    if (b && b.alive) {
+      ctx.save();
+      // shadow on pedestal
+      var shx = b.x, shy = FLOOR_Y + 2;
+      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(shx, shy, b.r * 0.95, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+      var mg = ctx.createRadialGradient(-b.r * 0.38, -b.r * 0.42, b.r * 0.08, 0, 0, b.r * 1.08);
+      mg.addColorStop(0, "#f6fbff"); mg.addColorStop(0.22, "#b9c6d8"); mg.addColorStop(0.55, "#5d6b82"); mg.addColorStop(0.85, "#2a3243"); mg.addColorStop(1, "#161c28");
+      ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(0, 0, b.r, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, b.r - 1.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.beginPath(); ctx.ellipse(-b.r * 0.36, -b.r * 0.42, b.r * 0.22, b.r * 0.12, -0.6, 0, Math.PI * 2); ctx.fill();
+      // specular streak
+      ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, b.r * 0.72, -2.4, -1.3); ctx.stroke();
+      ctx.restore();
+      // speed trail
+      if (Math.hypot(b.vx, b.vy) > 180) { ctx.strokeStyle = "rgba(200,225,255,.25)"; ctx.lineWidth = 8; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.05, b.y - b.vy * 0.05); ctx.stroke(); }
+    }
+    // impact ring & label
+    if (J.impact && J.time - J.impact.t < 0.5) {
+      var f = 1 - (J.time - J.impact.t) / 0.5;
+      ctx.strokeStyle = "rgba(255,240,220," + (f * 0.7) + ")"; ctx.lineWidth = 3 * f + 1;
+      ctx.beginPath(); ctx.arc(J.impact.x, J.impact.y, 20 + (1 - f) * 130, 0, Math.PI * 2); ctx.stroke();
+      var fg2 = ctx.createRadialGradient(J.impact.x, J.impact.y, 1, J.impact.x, J.impact.y, 120);
+      fg2.addColorStop(0, "rgba(255,240,220," + (f * 0.6) + ")"); fg2.addColorStop(1, "rgba(255,150,120,0)");
+      ctx.fillStyle = fg2; ctx.beginPath(); ctx.arc(J.impact.x, J.impact.y, 120, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    // labels
+    ctx.fillStyle = "rgba(160,185,220,.6)"; ctx.font = "11px ui-monospace, Consolas, monospace"; ctx.textAlign = "left";
+    var modeName = { center: "正中冲击", off: "偏心冲击", continuous: "连续冲击" }[J.mode] || J.mode;
+    ctx.fillText("JELLY // " + modeName + " // stress " + Math.max(0, J.stress).toFixed(1), 342, 650);
+    ctx.fillStyle = "rgba(255,170,140,.75)";
+    ctx.fillText(J.broken ? "已开裂 · 碎块脱落" : "完好 · 体积守恒", 342, 668);
+  }
+
+  // ======================================================================
+  // SCENE B: WAVE TANK (PBF fluid)
+  // ======================================================================
+  var TANK = { l: 110, r: 1110, t: 140, b: 610 };
+  var NP = 574, H_ = 30, water = null;
+  function initWater() {
+    water = { ps: [], rho0: 0, t: 0, paddleX: 150, paddleV: 0, running: false, balls: [], foam: [], waveT: 0, frame: 0, started: false };
+    var r = rng(20261215);
+    var cols = 41, rows = 14;
+    var spacingX = (TANK.r - TANK.l - 70) / (cols - 1), spacingY = 20;
+    var yStart = TANK.b - 10 - (rows - 1) * spacingY;
+    for (var i = 0; i < NP; i++) {
+      var c = i % cols, rr2 = Math.floor(i / cols);
+      water.ps.push({ x: 190 + c * spacingX + (r() - 0.5) * 5 + (rr2 % 2) * spacingX * 0.5, y: yStart + rr2 * spacingY + (r() - 0.5) * 4, vx: (r() - 0.5) * 8, vy: 0, ox: 0, oy: 0, px: 0, py: 0, rho: 0, lam: 0, color: r() });
+    }
+    // estimate rest density using poly6 kernel
+    var h = H_, h2k = h * h;
+    var kC = 315 / (64 * Math.PI * Math.pow(h, 9));
+    function poly6(d2) { if (d2 >= h2k) return 0; var q = h2k - d2; return kC * q * q * q; }
+    var sum = 0, cntS = 0;
+    for (var k = 0; k < water.ps.length; k += 4) {
+      var p = water.ps[k], acc = 0;
+      for (var j = 0; j < water.ps.length; j++) { var q = water.ps[j]; var d2 = (p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y); acc += poly6(d2); }
+      sum += acc; cntS++;
+    }
+    water.rho0 = (sum / cntS) * 1.0;
+    // balls: three density groups
+    var dens = [0.4, 0.55, 0.85, 1.35, 1.6, 0.45, 0.9];
+    for (var b = 0; b < 7; b++) {
+      var x = 330 + b * 118, y = 300 + (b % 3) * 70;
+      water.balls.push({ x: x, y: y, vx: 0, vy: 0, r: 23, den: dens[b], sub: 0, startY: y, id: b });
+    }
+    computeSurface();
+  }
+  function computeSurface() {
+    // smoothed surface height by column bins
+    var bins = []; var nb = 44, bw = (TANK.r - 190) / nb;
+    for (var i = 0; i < nb; i++) bins.push({ y: null, n: 0 });
+    water.ps.forEach(function (p) {
+      var bi = Math.floor((p.x - 190) / bw); if (bi < 0 || bi >= nb) return;
+      if (bins[bi].y === null || p.y < bins[bi].y) bins[bi].y = p.y;
+      bins[bi].n++;
+    });
+    for (var i2 = 0; i2 < nb; i2++) if (bins[i2].y === null) bins[i2].y = bins[i2 - 1] ? bins[i2 - 1].y : TANK.b;
+    // smooth
+    for (var pass = 0; pass < 2; pass++) for (var j = 1; j < nb - 1; j++) bins[j].y = (bins[j - 1].y + bins[j].y * 2 + bins[j + 1].y) / 4;
+    water.surface = bins; water.surfaceBw = bw;
+  }
+  function waterSurfaceAt(x) {
+    if (!water.surface) return null;
+    var bw = water.surfaceBw, n = water.surface.length;
+    var c = Math.round((x - 190) / bw - 0.5);
+    var vals = [];
+    for (var d = -5; d <= 5; d++) { var idx = clamp(c + d, 0, n - 1); vals.push(water.surface[idx].y); }
+    vals.sort(function (a, b) { return a - b; });
+    // average of the highest three columns (smallest y) to avoid local voids under a ball
+    return (vals[0] + vals[1] + vals[2]) / 3;
+  }
+  function pbfStep(dt) {
+    var h = H_, h2 = h * h;
+    var poly6C = 315 / (64 * Math.PI * Math.pow(h, 9));
+    var spikyC = -45 / (Math.PI * Math.pow(h, 6));
+    var ps = water.ps;
+    for (var i = 0; i < ps.length; i++) { var p = ps[i]; p.vy += 950 * dt; p.vx *= 0.999; p.vy *= 0.999; p.x += p.vx * dt; p.y += p.vy * dt; p.px = p.x; p.py = p.y; }
+    // spatial grid
+    var cell = h, grid = {};
+    function key(cx, cy) { return cx + "," + cy; }
+    for (var g = 0; g < ps.length; g++) { var p2 = ps[g]; var k = key(Math.floor(p2.x / cell), Math.floor(p2.y / cell)); (grid[k] = grid[k] || []).push(g); }
+    var neighbors = new Array(ps.length);
+    for (var n = 0; n < ps.length; n++) { neighbors[n] = []; }
+    for (var gi = 0; gi < ps.length; gi++) {
+      var p3 = ps[gi]; var cx = Math.floor(p3.x / cell), cy = Math.floor(p3.y / cell);
+      for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {
+        var arr = grid[key(cx + dx, cy + dy)]; if (!arr) continue;
+        for (var ai = 0; ai < arr.length; ai++) { var j = arr[ai]; if (j <= gi) continue; var q = ps[j]; var d2 = (p3.x - q.x) * (p3.x - q.x) + (p3.y - q.y) * (p3.y - q.y); if (d2 < h2) { neighbors[gi].push(j); neighbors[j].push(gi); } }
+      }
+    }
+    var rho0 = water.rho0;
+    for (var it = 0; it < 2; it++) {
+      // density + lambda
+      for (var a = 0; a < ps.length; a++) {
+        var pa = ps[a]; var rho = poly6C * Math.pow(h2, 3); rho += 0; // self density
+        var sumR = 0; var nbr = neighbors[a];
+        for (var b = 0; b < nbr.length; b++) { var pb = ps[nbr[b]]; var r2 = (pa.x - pb.x) * (pa.x - pb.x) + (pa.y - pb.y) * (pa.y - pb.y); if (r2 < h2) { var dd = h2 - r2; rho += poly6C * dd * dd * dd; } }
+        pa.rho = rho;
+        var C = rho / rho0 - 1;
+        var gradSum = 0;
+        for (var b2 = 0; b2 < nbr.length; b2++) {
+          var pb2 = ps[nbr[b2]]; var ddx = pa.x - pb2.x, ddy = pa.y - pb2.y; var dist = Math.hypot(ddx, ddy); if (dist < h && dist > 1e-5) { var q = h - dist; var gx = (spikyC * q * q) * (ddx / dist) / rho0; var gy = (spikyC * q * q) * (ddy / dist) / rho0; gradSum += gx * gx + gy * gy; } }
+        // self gradient contributes 0 (distance 0)
+        pa.lam = C < 0 ? 0 : -C / (gradSum + 1e-4);
+        pa.C = C;
+      }
+      // delta positions
+      for (var i2 = 0; i2 < ps.length; i2++) {
+        var pi = ps[i2]; var nbr2 = neighbors[i2]; var dxA = 0, dyA = 0;
+        if (pi.lam !== 0) {
+          for (var b3 = 0; b3 < nbr2.length; b3++) {
+            var pj = ps[nbr2[b3]]; var ex = pi.x - pj.x, ey = pi.y - pj.y; var dist2 = Math.hypot(ex, ey); if (dist2 < h && dist2 > 1e-5) {
+              var q2 = h - dist2; var k_spiky = spikyC * q2 * q2;
+              var s_corr = -0.012 * Math.pow(Math.max(0, 1 - dist2 / 6), 4);
+              var coef = (pi.lam + (pj.C > 0 ? pj.lam : 0) + s_corr) / rho0 * k_spiky;
+              dxA += coef * (ex / dist2); dyA += coef * (ey / dist2);
+            }
+          }
+        }
+        var maxD = h * 0.45; var dl = Math.hypot(dxA, dyA); if (dl > maxD) { dxA = dxA / dl * maxD; dyA = dyA / dl * maxD; }
+        pi.dx = dxA; pi.dy = dyA;
+      }
+      for (var i3 = 0; i3 < ps.length; i3++) { var p4 = ps[i3]; p4.x += p4.dx; p4.y += p4.dy; }
+    }
+    // collisions & velocity
+    var paddleX = water.paddleX;
+    for (var i4 = 0; i4 < ps.length; i4++) {
+      var p5 = ps[i4];
+      // walls
+      if (p5.x < TANK.l + 8) { p5.x = TANK.l + 8; }
+      if (p5.x > TANK.r - 8) { p5.x = TANK.r - 8; }
+      if (p5.y > TANK.b - 6) { p5.y = TANK.b - 6; }
+      if (p5.y < TANK.t + 8) { p5.y = TANK.t + 8; }
+      // paddle
+      if (water.running || water.started) {
+        if (p5.x < paddleX + 12) { p5.x = paddleX + 12; p5.vx = Math.max(p5.vx, water.paddleV * 1.05); }
+      }
+    }
+    // balls collision: push particles out of balls
+    for (var bi2 = 0; bi2 < water.balls.length; bi2++) {
+      var ball = water.balls[bi2];
+      for (var pi2 = 0; pi2 < ps.length; pi2++) {
+        var p6 = ps[pi2]; var dx2 = p6.x - ball.x, dy2 = p6.y - ball.y; var d2 = Math.hypot(dx2, dy2); var minD = ball.r + 6;
+        if (d2 < minD && d2 > 1e-4) { var nx = dx2 / d2, ny = dy2 / d2; var pen = minD - d2; p6.x += nx * pen; p6.y += ny * pen; p6.vx += nx * pen * 14 + ball.vx * 0.12; p6.vy += ny * pen * 14 + ball.vy * 0.12; }
+      }
+    }
+    // velocity from positions
+    for (var i5 = 0; i5 < ps.length; i5++) {
+      var p7 = ps[i5];
+      var nvx = (p7.x - p7.px) / dt, nvy = (p7.y - p7.py) / dt;
+      // clamp
+      var sp = Math.hypot(nvx, nvy); if (sp > 900) { nvx = nvx / sp * 900; nvy = nvy / sp * 900; }
+      p7.vx = p7.vx * 0.25 + nvx * 0.75; p7.vy = p7.vy * 0.25 + nvy * 0.75;
+    }
+    // XSPH viscosity-ish smoothing
+    for (var i6 = 0; i6 < ps.length; i6++) {
+      var p8 = ps[i6]; var nbr3 = neighbors[i6]; if (!nbr3.length) continue;
+      var avx = 0, avy = 0; for (var b4 = 0; b4 < Math.min(6, nbr3.length); b4++) { avx += ps[nbr3[b4]].vx; avy += ps[nbr3[b4]].vy; }
+      avx /= Math.min(6, nbr3.length); avy /= Math.min(6, nbr3.length);
+      p8.vx += (avx - p8.vx) * 0.06; p8.vy += (avy - p8.vy) * 0.06;
+    }
+    // balls dynamics
+    for (var bb = 0; bb < water.balls.length; bb++) {
+      var bl = water.balls[bb];
+      // sample local water velocity
+      var vxw = 0, vyw = 0, cnt = 0;
+      for (var q = 0; q < ps.length; q++) { var pw = ps[q]; var ddx2 = pw.x - bl.x, ddy2 = pw.y - bl.y; if (ddx2 * ddx2 + ddy2 * ddy2 < 3600) { vxw += pw.vx; vyw += pw.vy; cnt++; } }
+      if (cnt) { vxw /= cnt; vyw /= cnt; }
+      var surf = waterSurfaceAt(bl.x); if (surf === null) surf = bl.y;
+      var sub = clamp((bl.y + bl.r - surf) / (2 * bl.r), 0, 1);
+      bl.sub += (sub - bl.sub) * 0.25;
+      var g = 950;
+      // buoyancy: waterDensity/ballDensity * submerged * g
+      var buoy = bl.sub * (1 / bl.den) * g;
+      bl.vy += (g - buoy) * dt;
+      // drag
+      bl.vx += (vxw - bl.vx) * Math.min(1, dt * (bl.sub > 0.05 ? 3.2 : 0.4));
+      bl.vy += (vyw - bl.vy) * Math.min(1, dt * (bl.sub > 0.05 ? 2.6 : 0.3));
+      bl.x += bl.vx * dt; bl.y += bl.vy * dt;
+      // bounds
+      if (bl.x < TANK.l + bl.r + 14) { bl.x = TANK.l + bl.r + 14; bl.vx = Math.abs(bl.vx) * 0.3; }
+      if (bl.x > TANK.r - bl.r - 6) { bl.x = TANK.r - bl.r - 6; bl.vx = -Math.abs(bl.vx) * 0.3; }
+      if (bl.y > TANK.b - bl.r - 4) { bl.y = TANK.b - bl.r - 4; bl.vy = -Math.abs(bl.vy) * 0.1; bl.vx *= 0.9; }
+      if (bl.y < TANK.t + bl.r + 4) { bl.y = TANK.t + bl.r + 4; bl.vy = Math.abs(bl.vy) * 0.2; }
+      // ball-ball
+      for (var ob = 0; ob < water.balls.length; ob++) { if (ob === bb) continue; var o2 = water.balls[ob]; var dx3 = bl.x - o2.x, dy3 = bl.y - o2.y; var dd = Math.hypot(dx3, dy3); var md = bl.r + o2.r; if (dd < md && dd > 0.01) { var ov = (md - dd) / 2; bl.x += dx3 / dd * ov; bl.y += dy3 / dd * ov; o2.x -= dx3 / dd * ov; o2.y -= dy3 / dd * ov; } }
+    }
+    // paddle motion
+    var amp = Number(document.getElementById("tAmp").value); var freq = Number(document.getElementById("tFreq").value);
+    var baseX = 136;
+    if (water.running) {
+      var wx = 2 * Math.PI * freq;
+      water.paddleX = baseX + Math.sin(wx * water.t) * (10 + amp * 0.52);
+      water.paddleV = Math.cos(wx * water.t) * (10 + amp * 0.52) * wx;
+    } else {
+      water.paddleX = lerp(water.paddleX, baseX, 0.08); water.paddleV = 0;
+    }
+    water.t += dt;
+  }
+  function drawWater() {
+    var bg = ctx.createLinearGradient(0, 0, 0, VH);
+    bg.addColorStop(0, "#061220"); bg.addColorStop(0.55, "#0a1a2c"); bg.addColorStop(1, "#050c16");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, VW, VH);
+    // back light
+    var rg = ctx.createRadialGradient(610, 300, 20, 610, 380, 500);
+    rg.addColorStop(0, "rgba(60,180,255,.16)"); rg.addColorStop(0.6, "rgba(30,100,200,.05)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, VW, VH);
+    // tank frame glass
+    ctx.save();
+    var tg = ctx.createLinearGradient(TANK.l, TANK.t, TANK.r, TANK.b);
+    tg.addColorStop(0, "rgba(160,220,255,.10)"); tg.addColorStop(0.5, "rgba(80,160,230,.04)"); tg.addColorStop(1, "rgba(30,80,150,.10)");
+    ctx.fillStyle = tg; rr(ctx, TANK.l, TANK.t, TANK.r - TANK.l, TANK.b - TANK.t, 18); ctx.fill();
+    ctx.strokeStyle = "rgba(150,220,255,.35)"; ctx.lineWidth = 3; rr(ctx, TANK.l, TANK.t, TANK.r - TANK.l, TANK.b - TANK.t, 18); ctx.stroke();
+    // glass edge highlight
+    ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(TANK.l + 14, TANK.t + 22); ctx.lineTo(TANK.l + 14, TANK.b - 24); ctx.stroke();
+    // floor shadow
+    ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.beginPath(); ctx.ellipse(610, TANK.b + 22, 490, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // foam/spray trail
+    // water particles as soft sprites
+    var sprite = spriteCache;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (var i = 0; i < water.ps.length; i++) {
+      var p = water.ps[i];
+      var speed = Math.hypot(p.vx, p.vy);
+      if (speed > 210) { ctx.globalAlpha = 0.35; ctx.drawImage(sprite.white, p.x - 17, p.y - 17, 34, 34); }
+      ctx.globalAlpha = 0.5; ctx.drawImage(sprite.blue, p.x - 20, p.y - 20, 40, 40);
+    }
+    ctx.restore();
+    // surface fill + line
+    if (water.surface) {
+      var surf = water.surface, bw = water.surfaceBw;
+      ctx.beginPath();
+      ctx.moveTo(190, TANK.b);
+      for (var s = 0; s < surf.length; s++) ctx.lineTo(190 + (s + 0.5) * bw, surf[s].y);
+      ctx.lineTo(TANK.r - 20, TANK.b); ctx.closePath();
+      var wg = ctx.createLinearGradient(0, 220, 0, TANK.b);
+      wg.addColorStop(0, "rgba(80,190,255,.16)"); wg.addColorStop(0.5, "rgba(30,120,220,.12)"); wg.addColorStop(1, "rgba(10,50,120,.22)");
+      ctx.fillStyle = wg; ctx.fill();
+      // surface highlight curve
+      ctx.beginPath();
+      for (var s2 = 0; s2 < surf.length; s2++) { var sx = 190 + (s2 + 0.5) * bw, sy = surf[s2].y; if (s2 === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); }
+      ctx.strokeStyle = "rgba(185,240,255,.72)"; ctx.lineWidth = 2.2; ctx.shadowColor = "rgba(100,210,255,.6)"; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+      // foam at steep/crest
+      for (var s3 = 1; s3 < surf.length - 1; s3++) {
+        var steep = Math.abs(surf[s3 + 1].y - surf[s3 - 1].y);
+        if (steep > 8 || surf[s3].y < 260 && Math.random() < 0.15) {
+          ctx.fillStyle = "rgba(240,252,255," + (0.35 + Math.random() * 0.4) + ")";
+          ctx.beginPath(); ctx.arc(190 + (s3 + 0.5) * bw + (Math.random() - 0.5) * 12, surf[s3].y - 2 + Math.random() * 6, 2 + Math.random() * 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    // paddle
+    var px = water.paddleX;
+    var pg = ctx.createLinearGradient(px - 8, 0, px + 14, 0);
+    pg.addColorStop(0, "#8fd6ff"); pg.addColorStop(0.5, "#2a6fa8"); pg.addColorStop(1, "#123b62");
+    ctx.fillStyle = pg; rr(ctx, px, TANK.t + 26, 14, TANK.b - TANK.t - 52, 5); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.3)"; rr(ctx, px + 2, TANK.t + 34, 3, TANK.b - TANK.t - 68, 2); ctx.fill();
+    ctx.fillStyle = "rgba(120,210,255,.65)"; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillText("造浪板", px + 7, TANK.t + 20);
+    // balls
+    water.balls.forEach(function (bl) {
+      var col, c2, c3, label;
+      if (bl.den < 0.6) { col = ["#c8f6ff", "#65d8ff", "#1a6b95"]; label = "轻 ρ=" + bl.den.toFixed(2); }
+      else if (bl.den < 1.05) { col = ["#e2ffe9", "#68e8a0", "#156b4a"]; label = "中 ρ=" + bl.den.toFixed(2); }
+      else { col = ["#eadfff", "#a78bfa", "#43268f"]; label = "重 ρ=" + bl.den.toFixed(2); }
+      ctx.save();
+      var gr = ctx.createRadialGradient(bl.x - bl.r * 0.35, bl.y - bl.r * 0.4, bl.r * 0.08, bl.x, bl.y, bl.r * 1.08);
+      gr.addColorStop(0, col[0]); gr.addColorStop(0.5, col[1]); gr.addColorStop(1, col[2]);
+      ctx.shadowColor = "rgba(70,190,255,.5)"; ctx.shadowBlur = 16;
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(bl.x, bl.y, bl.r, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(bl.x, bl.y, bl.r - 1, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.beginPath(); ctx.ellipse(bl.x - bl.r * 0.36, bl.y - bl.r * 0.42, bl.r * 0.2, bl.r * 0.11, -0.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(8,18,32,.82)"; ctx.font = "600 8.5px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, bl.x, bl.y + 1);
+      ctx.restore();
+    });
+    // legend bottom
+    ctx.fillStyle = "rgba(140,180,220,.55)"; ctx.font = "11px ui-monospace, monospace"; ctx.textAlign = "left";
+    ctx.fillText("PBF FLUID // " + water.ps.length + " particles // h=" + H_ + " // 3 densities", 122, 664);
+    ctx.textAlign = "right";
+    ctx.fillText(water.running ? "造浪中" : "静水", 1098, 664);
+  }
+  var spriteCache = {};
+  (function () {
+    function mk(color, inner) {
+      var c = document.createElement("canvas"); c.width = 64; c.height = 64; var g = c.getContext("2d");
+      var gr = g.createRadialGradient(32, 32, 1, 32, 32, 30); gr.addColorStop(0, inner); gr.addColorStop(0.45, color); gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+      return c;
+    }
+    spriteCache.blue = mk("rgba(60,170,255,.35)", "rgba(130,220,255,.42)");
+    spriteCache.white = mk("rgba(230,250,255,.35)", "rgba(255,255,255,.55)");
+  })();
+
+  // ======================================================================
+  // HUD / controls
+  // ======================================================================
+  function updateHUD() {
+    var hud = document.getElementById("hud");
+    if (scene === "jelly") {
+      var alive = 0; J.pts.forEach(function (row) { row.forEach(function (p) { if (p.alive) alive++; }); });
+      hud.innerHTML = "JELLY IMPACT<br>形变粒子 <b>" + alive + "</b> / " + (COLS * ROWS) + "<br>应力 <b>" + Math.max(0, J.stress).toFixed(1) + "</b> · 状态 <b>" + (J.broken ? "开裂" : "完好") + "</b>";
+      document.getElementById("legend").innerHTML = "应力来自重球撞击和弹簧网拉伸<br>调「结实度」控制开裂阈值<br>调「软硬」看不同的压陷与回弹";
+    } else {
+      var flo = 0, mid = 0, snk = 0;
+      water.balls.forEach(function (b) { if (b.sub > 0.65 && b.den < 1) flo++; else if (b.den >= 1) snk++; else mid++; });
+      hud.innerHTML = "WAVE TANK<br>流体质点 <b>" + water.ps.length + "</b> · 球 <b>" + water.balls.length + "</b><br>上浮 <b>" + flo + "</b> · 悬浮 <b>" + mid + "</b> · 下沉 <b>" + snk + "</b>";
+      document.getElementById("legend").innerHTML = "青 ρ=0.40/0.50/0.55 → 上浮<br>绿 ρ=0.85 → 近悬浮<br>紫 ρ=1.35/1.60 → 下沉<br>拖动滑条改变浪高与频率";
+    }
+  }
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      scene = tab.dataset.scene;
+      document.querySelectorAll(".tab").forEach(function (t) { t.classList.toggle("on", t === tab); });
+      document.getElementById("jellyPanel").classList.toggle("hide", scene !== "jelly");
+      document.getElementById("tankPanel").classList.toggle("hide", scene !== "tank");
+      document.getElementById("title").textContent = scene === "jelly" ? "SCENE 01 · JELLY IMPACT" : "SCENE 02 · WAVE TANK";
+      updateHUD();
+    });
+  });
+  function bindRange(id, outId, fmt) {
+    var el = document.getElementById(id), o = document.getElementById(outId);
+    function upd() { o.textContent = fmt ? fmt(Number(el.value)) : Number(el.value).toFixed(2); }
+    el.addEventListener("input", upd); upd();
+  }
+  bindRange("jStiff", "jStiffO"); bindRange("jTough", "jToughO"); bindRange("jMass", "jMassO", function (v) { return v.toFixed(1); }); bindRange("jDrop", "jDropO", function (v) { return v.toFixed(0); });
+  bindRange("tAmp", "tAmpO", function (v) { return v.toFixed(0); }); bindRange("tFreq", "tFreqO");
+  document.getElementById("jDropBtn").addEventListener("click", function () { J.mode = "center"; J.broken = false; spawnBall(0); });
+  document.getElementById("jOffBtn").addEventListener("click", function () { J.mode = "off"; J.broken = false; spawnBall(96); });
+  document.getElementById("jResetBtn").addEventListener("click", function () { J.mode = "center"; initJelly(); });
+  document.getElementById("tWaveBtn").addEventListener("click", function () { water.running = !water.running; water.started = true; this.textContent = water.running ? "停止造浪" : "开始造浪"; });
+  document.getElementById("tAddBtn").addEventListener("click", function () {
+    var nums = [0.4, 0.55, 0.85, 1.35, 1.6];
+    var den = nums[Math.floor(Math.random() * nums.length)];
+    water.balls.push({ x: 260 + Math.random() * 760, y: 170, vx: 0, vy: 0, r: 23, den: den, sub: 0, startY: 170, id: water.balls.length });
+  });
+  document.getElementById("tResetBtn").addEventListener("click", function () { initWater(); water.running = true; water.started = true; document.getElementById("tWaveBtn").textContent = "停止造浪"; });
+  window.addEventListener("keydown", function (e) { if (e.code === "Space") { e.preventDefault(); if (scene === "jelly") document.getElementById("jDropBtn").click(); else document.getElementById("tWaveBtn").click(); } });
+
+  // ======================================================================
+  // main loop
+  // ======================================================================
+  initJelly(); initWater(); updateHUD();
+  water.running = true; water.started = true;
+  var last = performance.now(), acc = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min((now - last) / 1000, 0.05); last = now;
+    if (scene === "jelly") {
+      // fixed substeps for stability
+      acc += dt; var sub = 0;
+      while (acc > 1 / 120 && sub < 4) { jellyStep(1 / 120); acc -= 1 / 120; sub++; }
+      if (sub >= 4) acc = 0;
+      J.time += dt;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = "#090b13"; ctx.fillRect(0, 0, W, H); setScene(); drawJelly();
+      updateHUD();
+    } else {
+      acc += dt; var sub2 = 0;
+      while (acc > 1 / 60 && sub2 < 2) { pbfStep(1 / 60); acc -= 1 / 60; sub2++; }
+      if (sub2 >= 2) acc = 0;
+      computeSurface();
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.fillStyle = "#050c16"; ctx.fillRect(0, 0, W, H); setScene(); drawWater();
+      updateHUD();
+    }
+  }
+  window.__jelly = {
+    scene: function (s) { if (s) { document.querySelector(".tab[data-scene=" + s + "]").click(); } return scene; },
+    state: function () {
+      if (scene === "jelly") { var alive = 0, nanJ = 0; J.pts.forEach(function (row) { row.forEach(function (p) { if (p.alive) { alive++; if (!isFinite(p.x) || !isFinite(p.y)) nanJ++; } }); }); var xs = [], ys = []; J.pts.forEach(function (row) { row.forEach(function (p) { if (p.alive) { xs.push(p.x); ys.push(p.y); } }); }); return { scene: "jelly", nanJ: nanJ, alive: alive, broken: J.broken, stress: +J.stress.toFixed(2), xmin: Math.round(Math.min.apply(null, xs)), xmax: Math.round(Math.max.apply(null, xs)), ymin: Math.round(Math.min.apply(null, ys)), ymax: Math.round(Math.max.apply(null, ys)), ball: J.ball ? { x: Math.round(J.ball.x), y: Math.round(J.ball.y), alive: J.ball.alive } : null }; }
+      var counts = { float: 0, mid: 0, sink: 0 }; water.balls.forEach(function (b) { if (b.den >= 1.05) counts.sink++; else if (b.sub > 0.62) counts.float++; else counts.mid++; });
+      var minY = 1e9, avgY = 0; water.ps.forEach(function (p) { minY = Math.min(minY, p.y); avgY += p.y; }); avgY /= water.ps.length;
+      var nanN = 0; water.ps.forEach(function (p) { if (!isFinite(p.x) || !isFinite(p.y)) nanN++; });
+      return { scene: "tank", nanN: nanN, rho0: water.rho0, p0: water.ps[0] && { x: water.ps[0].x, y: water.ps[0].y, rho: water.ps[0].rho, lam: water.ps[0].lam, C: water.ps[0].C }, particles: water.ps.length, balls: water.balls.map(function (b) { return { den: b.den, y: Math.round(b.y), sub: +b.sub.toFixed(2) }; }), counts: counts, running: water.running, topY: Math.round(minY), avgY: Math.round(avgY), surfaceMid: Math.round(water.surface && water.surface[22] ? water.surface[22].y : -1) };
+    },
+    drop: function (off) { J.mode = off ? "off" : "center"; spawnBall(off || 0); },
+    setWave: function (on) { water.running = on; water.started = true; document.getElementById("tWaveBtn").textContent = on ? "停止造浪" : "开始造浪"; }
+  };
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

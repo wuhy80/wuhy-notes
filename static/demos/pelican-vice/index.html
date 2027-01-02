@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Pelican Vice — Marigold Shores</title>
+<meta name="description" content="A sun-soaked 3D crime caper about a pelican, a bicycle, and some very poor decisions.">
+<meta name="theme-color" content="#ff8d72">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2313263a'/%3E%3Ccircle cx='36' cy='23' r='15' fill='%23ffd35b'/%3E%3Cpath d='M8 42c15 8 32 7 47 0v6c-15 7-32 8-47 0z' fill='%23ff6d8e'/%3E%3Cpath d='M22 15c10-6 21-2 25 9l-11 3-3 11-8-5 1-12z' fill='%23fff3dd'/%3E%3Cpath d='M45 22l13 3-11 7z' fill='%23ff913f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app" data-mode="loading">
+  <canvas id="game" aria-label="Pelican Vice: a 3D pelican riding a bicycle through Marigold Shores"></canvas>
+
+  <div id="scene-fx" aria-hidden="true">
+    <div class="fx-warm"></div>
+    <div id="speed-lines"></div>
+    <div id="siren-vignette"></div>
+    <div id="wash-overlay">
+      <div class="wash-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <span class="wash-kicker">SPRAY &amp; PRAY</span>
+      <strong id="wash-title">FRESH PAINT</strong>
+      <span id="wash-sub">Scrubbing the heat off your feathers…</span>
+    </div>
+  </div>
+
+  <div id="world-labels" aria-hidden="true"></div>
+
+  <div id="hud">
+    <section id="hud-left" aria-label="Run status">
+      <div class="brand">
+        <span class="brand-sun" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="15" fill="#ffd65c"/><g stroke="#ffd65c" stroke-width="4" stroke-linecap="round"><path d="M32 4v9M32 51v9M4 32h9M51 32h9M12 12l6 6M46 46l6 6M52 12l-6 6M18 46l-6 6"/></g><path d="M3 47c12 6 25 6 38 1s16-4 20-2v10H3z" fill="#ff6d8d"/><path d="M3 53c12 5 26 4 38 0s15-4 20-1v6H3z" fill="#fff1d4"/></svg>
+        </span>
+        <div class="brand-copy">
+          <span class="brand-kicker">MARIGOLD SHORES PRESENTS</span>
+          <h1 class="brand-title">PELICAN <em>VICE</em></h1>
+        </div>
+      </div>
+
+      <div class="bank-row">
+        <div class="cash-box">
+          <span class="cash-label">RUN BANKROLL</span>
+          <div class="cash-amt"><span>$</span><strong id="cash-value">0</strong></div>
+        </div>
+        <span class="rank-chip" id="rank-chip">BEACH BUM</span>
+      </div>
+
+      <article id="contract-card" class="contract-card">
+        <div class="contract-head">
+          <span class="contract-tag">VICE LIST <i id="contract-num">01 / 04</i></span>
+          <span class="contract-pay" id="contract-reward">$350</span>
+        </div>
+        <h2 id="contract-title">Fresh Meat</h2>
+        <p id="contract-desc">Pull alongside any rider and snatch their bike.</p>
+        <div class="contract-progress"><i id="contract-bar"></i></div>
+        <p class="contract-hint"><span class="hint-mark">↳</span><span id="contract-hint">Match speed, then press E to grab.</span></p>
+      </article>
+
+      <div id="wanted-panel" class="wanted-panel hidden" aria-live="polite">
+        <div class="wanted-row">
+          <span class="wanted-label">PATROL HEAT</span>
+          <div id="wanted-stars" class="wanted-stars" aria-label="Patrol heat stars"></div>
+        </div>
+        <div class="wanted-status-row"><span id="wanted-status">BREAK LINE OF SIGHT</span><span id="wanted-timer"></span></div>
+        <div class="heat-track"><i id="heat-fill"></i></div>
+      </div>
+    </section>
+
+    <div id="top-actions">
+      <button id="sound-nudge" class="sound-nudge" type="button"><span>♪</span> TAP FOR THE SOUNDTRACK</button>
+      <button id="music-btn" class="icon-btn" type="button" aria-label="Toggle music" title="Music (M)"><span class="ico-music">♪</span></button>
+      <button id="pause-btn" class="icon-btn pause-icon" type="button" aria-label="Pause game" title="Pause (Esc)"><i></i><i></i></button>
+    </div>
+
+    <div id="minimap-wrap">
+      <div class="minimap-ring">
+        <canvas id="minimap" width="360" height="360" aria-label="Mini map of Marigold Shores"></canvas>
+        <span class="map-north">N</span>
+      </div>
+      <div id="district-chip"><i></i><span id="district-name">OCEAN DRIVE</span></div>
+    </div>
+
+    <div id="bike-card" class="bike-card">
+      <div class="bike-top"><span id="bike-rarity" class="rarity-chip">COMMON</span><span class="bike-label">CURRENT RIDE</span></div>
+      <strong id="bike-name">Guava Cruiser</strong>
+      <p id="bike-blurb">Basket, bell, beach-ready.</p>
+      <div class="bike-stats">
+        <div class="bstat"><span>TOP SPEED</span><div><i id="stat-speed-fill"></i></div><b><span id="stat-speed-val">81</span> km/h</b></div>
+        <div class="bstat"><span>ACCEL</span><div><i id="stat-accel-fill"></i></div><b id="stat-accel-val">10.5</b></div>
+        <div class="bstat"><span>HANDLING</span><div><i id="stat-grip-fill"></i></div><b id="stat-grip-val">1.14</b></div>
+      </div>
+    </div>
+
+    <div id="speedo">
+      <div class="speedo-main">
+        <svg class="speedo-ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-bg" cx="60" cy="60" r="51"/>
+          <circle id="speed-ring" class="ring-fg" cx="60" cy="60" r="51"/>
+        </svg>
+        <div class="speed-readout"><strong id="speed-value">0</strong><span>KM/H</span></div>
+      </div>
+      <div class="boost-box">
+        <div class="boost-head"><span>BREEZE BOOST</span><b>SPACE</b></div>
+        <div class="boost-track"><i id="boost-fill"></i></div>
+      </div>
+    </div>
+
+    <div id="bust-meter" class="hidden">
+      <div class="bust-head"><span>BUSTED METER</span><b id="bust-pct">0%</b></div>
+      <div class="bust-track"><i id="bust-fill"></i></div>
+    </div>
+
+    <div id="streak-chip" class="hidden"><span>SNATCH STREAK</span><b id="streak-mult">×1.25</b></div>
+
+    <div id="bottom-center">
+      <div id="context-hint" class="context-hint hidden"><kbd id="context-key">E</kbd><span id="context-text">GRAB BIKE</span><em id="context-sub"></em></div>
+      <div id="tutorial-strip" class="tutorial-strip">
+        <span><kbd>W</kbd><kbd>↑</kbd> pedal</span>
+        <span><kbd>A</kbd><kbd>D</kbd> steer</span>
+        <span><kbd>S</kbd><kbd>↓</kbd> brake</span>
+        <span><kbd>SPACE</kbd> boost</span>
+        <span><kbd>SHIFT</kbd> kick</span>
+        <span><kbd>E</kbd> grab</span>
+      </div>
+    </div>
+
+    <div id="toast-stack" aria-live="polite"></div>
+
+    <div id="big-banner" class="big-banner hidden" aria-live="polite">
+      <span id="banner-kicker">VICE LIST CLEARED</span>
+      <strong id="banner-title">FRESH MEAT</strong>
+      <p id="banner-sub">+$350</p>
+    </div>
+  </div>
+
+  <div id="touch-controls" aria-label="Touch controls">
+    <div class="touch-steer">
+      <button class="tbtn t-steer" data-action="left" type="button" aria-label="Turn left"><span>‹</span><small>TURN</small></button>
+      <button class="tbtn t-steer" data-action="right" type="button" aria-label="Turn right"><span>›</span><small>TURN</small></button>
+    </div>
+    <div class="touch-actions">
+      <div class="touch-row">
+        <button class="tbtn t-mid" data-action="boost" type="button">BOOST</button>
+        <button class="tbtn t-mid" data-action="kick" type="button">KICK</button>
+        <button class="tbtn t-mid t-grab" id="btn-grab" data-action="grab" type="button">GRAB</button>
+      </div>
+      <div class="touch-row touch-row-bottom">
+        <button class="tbtn t-brake" data-action="brake" type="button">BRAKE</button>
+        <button class="tbtn t-pedal" data-action="pedal" type="button">PEDAL</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pause-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="pause-shell">
+      <div class="pause-hero">
+        <span class="eyebrow light">SUNSET INTERMISSION · <span id="pause-clock">6:42 PM</span></span>
+        <h2 id="pause-title">Paused in <i>paradise.</i></h2>
+        <p class="pause-sub" id="pause-sub">Sonny Beaks is taking five on Ocean Drive. The patrol can wait.</p>
+        <div class="pause-run-stats">
+          <div><span>RUN BANKROLL</span><b id="pause-cash">$0</b></div>
+          <div><span>CURRENT RIDE</span><b id="pause-ride">Guava Cruiser</b></div>
+          <div><span>VICE RANK</span><b id="pause-rank">Beach Bum</b></div>
+          <div><span>PERSONAL BEST</span><b id="pause-best">$0</b></div>
+        </div>
+        <div class="pause-menu">
+          <button id="resume-btn" class="btn btn-primary" type="button">Resume ride <kbd>Esc</kbd></button>
+          <button id="restart-btn" class="btn btn-ghost" type="button"><span>Restart run</span><i>↻</i></button>
+        </div>
+        <p class="pause-footnote">Restart resets the bankroll, your ride and your Vice List. Personal records stay on this device.</p>
+      </div>
+      <div class="pause-guide">
+        <section>
+          <h3>How to ride</h3>
+          <div class="guide-grid">
+            <div><kbd>W</kbd><kbd>↑</kbd><span><b>Pedal</b> forward</span></div>
+            <div><kbd>S</kbd><kbd>↓</kbd><span><b>Brake</b>, then back up</span></div>
+            <div><kbd>A</kbd><kbd>D</kbd><span>Turn left / right</span></div>
+            <div><kbd>←</kbd><kbd>→</kbd><span>Arrow keys work too</span></div>
+            <div><kbd>SPACE</kbd><span><b>Breeze boost</b> — hold it</span></div>
+            <div><kbd>SHIFT</kbd><kbd>K</kbd><span><b>Kick</b> a nearby rider</span></div>
+            <div><kbd>E</kbd><span><b>Grab</b> a bike alongside</span></div>
+            <div><kbd>ESC</kbd><kbd>P</kbd><span>Pause / take a breath</span></div>
+          </div>
+          <div class="guide-tips">
+            <p><i>01</i> Match a rider's speed, pull alongside and press <kbd>E</kbd>. Quicker bikes pay more.</p>
+            <p><i>02</i> Kick first (<kbd>SHIFT</kbd>), then grab the rolling bike before it stops.</p>
+            <p><i>03</i> Break line of sight behind a building to cool your heat. Or roll into a <b>Spray &amp; Pray</b> wash bay.</p>
+            <p><i>04</i> Reach 2★ before vanishing for the Heat Check. Don Pescado's golden Marlin is the big one.</p>
+          </div>
+        </section>
+        <section class="settings">
+          <h3>Sunset settings</h3>
+          <div class="setting-row">
+            <label for="music-vol">Music <span id="music-vol-val">72%</span></label>
+            <div class="setting-inline"><button id="music-toggle" class="switch" role="switch" aria-checked="true" type="button" aria-label="Music on or off"><i></i></button><input id="music-vol" type="range" min="0" max="100" value="72"></div>
+          </div>
+          <div class="setting-row">
+            <label for="sfx-vol">Sound effects <span id="sfx-vol-val">82%</span></label>
+            <div class="setting-inline"><button id="sfx-toggle" class="switch" role="switch" aria-checked="true" type="button" aria-label="Sound effects on or off"><i></i></button><input id="sfx-vol" type="range" min="0" max="100" value="82"></div>
+          </div>
+          <div class="setting-row select-row">
+            <label for="touch-select">Touch controls</label>
+            <select id="touch-select"><option value="auto">Auto</option><option value="on">Always on</option><option value="off">Off</option></select>
+          </div>
+          <div class="setting-row select-row">
+            <label for="quality-select">Graphics</label>
+            <select id="quality-select"><option value="high">High shine</option><option value="performance">Smooth &amp; sunny</option></select>
+          </div>
+          <p class="setting-note">Audio wakes on your first tap or key press. <kbd>M</kbd> toggles the radio anywhere.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="bust-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bust-title">
+    <div class="bust-shell">
+      <div class="bust-side">
+        <span class="bust-kicker">BAY PATROL · MARIGOLD SHORES</span>
+        <div class="bust-stamp">BUSTED!</div>
+        <p class="bust-side-note">Another beautiful day on the boardwalk. Another pelican in handcuffs.</p>
+      </div>
+      <div class="bust-report">
+        <span class="eyebrow">INCIDENT REPORT · <span id="bust-case">CASE #0417</span></span>
+        <h2 id="bust-title">The jig is up, sunshine.</h2>
+        <blockquote id="bust-quote">“Book ’em, Pearl. And somebody feed that bird.”</blockquote>
+        <div class="bust-lines">
+          <div><span>Bicycle impounded</span><b id="bust-bike">Guava Cruiser</b></div>
+          <div><span>Bail &amp; processing</span><b id="bust-bail">−$250</b></div>
+          <div><span>Snatch streak</span><b id="bust-streak">Reset</b></div>
+          <div class="bust-total"><span>Run bankroll</span><b id="bust-cash">$0</b></div>
+        </div>
+        <div class="bust-actions">
+          <button id="bust-continue-btn" class="btn btn-primary" type="button">Back on the street</button>
+          <button id="bust-restart-btn" class="btn btn-ghost" type="button">Restart run</button>
+        </div>
+        <p class="bust-note">Your rep and Vice List survive. Your dignity does not.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading" role="status">
+    <div class="loading-sun" aria-hidden="true"></div>
+    <span class="loading-kicker">MARIGOLD SHORES PRESENTS</span>
+    <h1 class="loading-logo">PELICAN <em>VICE</em></h1>
+    <p id="loading-text">Warming up the boardwalk…</p>
+    <div class="loading-bar"><i></i></div>
+    <span class="loading-foot">A SUN-SOAKED CRIME CAPER IN ONE VERY LONG AFTERNOON</span>
+  </div>
+
+  <div id="fatal" hidden>
+    <h2>Marigold Shores needs a moment.</h2>
+    <p id="fatal-text">WebGL could not start. Try a current browser with hardware acceleration turned on.</p>
+  </div>
+</div>
+<script defer src="./game.mjs"></script>
+</body>
+</html>

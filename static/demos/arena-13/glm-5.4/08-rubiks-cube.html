@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三阶魔方 · 随机打乱 20 步后自动求解</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(1200px 700px at 70% 20%, #1c1f3a, #0a0b14 70%);
+               color: #e9ecf5; font: 14px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+  #gl { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  #gl:active { cursor: grabbing; }
+  .panel { position: fixed; background: rgba(14, 16, 28, 0.74); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px;
+           backdrop-filter: blur(10px); padding: 14px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+  #hud { left: 18px; top: 18px; width: 250px; }
+  #hud h1 { margin: 0 0 4px; font-size: 17px; letter-spacing: 0.02em; }
+  #hud .sub { color: #9aa3bd; font-size: 12px; margin-bottom: 12px; }
+  #stage { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; margin-bottom: 8px;
+           background: rgba(124, 92, 255, 0.22); color: #c9b8ff; border: 1px solid rgba(124, 92, 255, 0.45); }
+  #stage.ok { background: rgba(60, 220, 140, 0.18); color: #9df3c4; border-color: rgba(60, 220, 140, 0.5); }
+  .mv { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 10px; }
+  #cur { font: 800 46px/1 ui-monospace, Consolas, "Microsoft YaHei", monospace; color: #fff; min-width: 92px; letter-spacing: -0.02em; }
+  #prog { color: #9aa3bd; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .kv { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+  .kv span:first-child { color: #9aa3bd; }
+  .kv b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  #bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); margin: 10px 0 12px; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7c5cff, #5ad0ff); transition: width .12s linear; }
+  .btns { display: flex; gap: 6px; }
+  .btns button { flex: 1; background: rgba(255, 255, 255, 0.07); color: #dfe4f2; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+                 padding: 6px 0; font: 600 12px system-ui, "Microsoft YaHei", sans-serif; cursor: pointer; transition: background .2s; }
+  .btns button:hover { background: rgba(255, 255, 255, 0.14); }
+  .btns button.on { background: rgba(124, 92, 255, 0.5); border-color: #9b82ff; color: #fff; }
+  #netbox { right: 18px; bottom: 18px; padding: 10px 12px 8px; }
+  #netbox p { margin: 0 0 6px; font-size: 12px; color: #9aa3bd; }
+  #net { display: block; }
+  #tip { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); color: rgba(200, 210, 240, 0.6); font-size: 12px;
+         pointer-events: none; user-select: none; }
+  #toast { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0.9); padding: 18px 34px; border-radius: 18px;
+           background: rgba(14, 16, 28, 0.88); border: 1px solid rgba(60, 220, 140, 0.55); font-size: 26px; font-weight: 800; color: #b8f7d6;
+           opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; }
+  #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #toast small { display: block; font-size: 13px; font-weight: 500; color: #9aa3bd; text-align: center; margin-top: 6px; }
+  #fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #err { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: #0a0b14; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div class="panel" id="hud">
+  <h1>魔方自动求解</h1>
+  <div class="sub">求解器只读取魔方当前状态，不会把打乱步骤倒放</div>
+  <span id="stage">准备中</span>
+  <div class="mv"><span id="cur">—</span><span id="prog">第 0 / 0 步</span></div>
+  <div id="bar"><i></i></div>
+  <div class="kv"><span>打乱步数</span><b id="kScr">20</b></div>
+  <div class="kv"><span>还原步数</span><b id="kSol">—</b></div>
+  <div class="kv"><span>求解耗时</span><b id="kMs">—</b></div>
+  <div class="kv"><span>已还原次数</span><b id="kLoop">0</b></div>
+  <div class="btns" style="margin-top:10px">
+    <button data-sp="1" class="on">×1</button><button data-sp="2">×2</button><button data-sp="4">×4</button><button id="pause">暂停</button>
+  </div>
+</div>
+
+<div class="panel" id="netbox">
+  <p>平面展开图 · 实时同步</p>
+  <canvas id="net" width="180" height="135"></canvas>
+</div>
+
+<div id="tip">拖动旋转 · 滚轮缩放</div>
+<div id="toast">还原成功<small id="toastSub"></small></div>
+<canvas id="fx"></canvas>
+<div id="err"><div><div style="font-size:20px;font-weight:700">无法启动</div><div id="errMsg" style="color:#9aa3bd;margin-top:8px"></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="https://unpkg.com/three@0.149.0/build/three.min.js"><\/script>');</script>
+<script>if (!window.THREE) document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+
+<script>
+// ============================ 求解器 ============================
+// 面块模型：54 个贴纸的位置由几何关系推导，转动置换表也由几何旋转现场生成，
+// 因此求解器、逻辑状态和 3D 动画共用同一套定义，不会各说各话。
+var Solver = (function () {
+  var FACES = ['U', 'R', 'F', 'D', 'L', 'B'];
+  // [转轴, 层, 方向]；方向 +1 表示绕轴右手系 +90°。M 与 L 同向（中间层）。
+  var MOVE = { U: [1, 1, -1], R: [0, 1, -1], F: [2, 1, -1], D: [1, -1, 1], L: [0, -1, 1], B: [2, -1, 1], M: [0, 0, 1] };
+
+  function rotAxis(v, a, s) {
+    var x = v[0], y = v[1], z = v[2];
+    if (a === 0) return s > 0 ? [x, -z, y] : [x, z, -y];
+    if (a === 1) return s > 0 ? [z, y, -x] : [-z, y, x];
+    return s > 0 ? [-y, x, z] : [y, -x, z];
+  }
+  function cross(u, v) { return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; }
+  function eq(a, b) { return a[0] === b[0] && a[1] === b[1] && a[2] === b[2]; }
+  function faceOf(n) {
+    if (n[1] === 1) return 0; if (n[0] === 1) return 1; if (n[2] === 1) return 2;
+    if (n[1] === -1) return 3; if (n[0] === -1) return 4; return 5;
+  }
+  function fid(p, n) {                      // 贴纸编号 = 面 * 9 + 行 * 3 + 列
+    var f = faceOf(n), x = p[0], y = p[1], z = p[2], r, c;
+    if (f === 0) { r = z + 1; c = x + 1; }
+    else if (f === 3) { r = 1 - z; c = x + 1; }
+    else {
+      r = 1 - y;
+      c = f === 2 ? x + 1 : f === 1 ? 1 - z : f === 4 ? z + 1 : 1 - x;
+    }
+    return f * 9 + r * 3 + c;
+  }
+
+  var PERM = {}, TMP = new Array(54);
+  (function build() {                      // perm[q] = 转动后落在 q 处的贴纸原来在哪
+    FACES.concat(['M']).forEach(function (name) {
+      var m = MOVE[name], perm = new Array(54), x, y, z, k;
+      for (x = -1; x <= 1; x++) for (y = -1; y <= 1; y++) for (z = -1; z <= 1; z++) {
+        if (!x && !y && !z) continue;
+        var p = [x, y, z];
+        for (k = 0; k < 3; k++) {
+          var cc = p[k];
+          if (cc !== 1 && cc !== -1) continue;
+          var n = [0, 0, 0]; n[k] = cc;
+          var mv = p[m[0]] === m[1];
+          perm[fid(mv ? rotAxis(p, m[0], m[2]) : p, mv ? rotAxis(n, m[0], m[2]) : n)] = fid(p, n);
+        }
+      }
+      PERM[name] = perm;
+    });
+  })();
+
+  function solved() { var f = new Array(54); for (var i = 0; i < 54; i++) f[i] = i; return f; }
+  function turn(f, name, t) {
+    var p = PERM[name], i;
+    for (; t > 0; t--) {
+      for (i = 0; i < 54; i++) TMP[i] = f[p[i]];
+      for (i = 0; i < 54; i++) f[i] = TMP[i];
+    }
+  }
+  function tok(s) { return [s.charAt(0), s.length === 1 ? 1 : s.charAt(1) === '2' ? 2 : 3]; }
+  function rec(out, name, t) { out.push(t === 1 ? name : t === 2 ? name + '2' : name + "'"); }
+  function runAlg(f, alg, out) {
+    alg.split(' ').forEach(function (s) {
+      if (!s) return;
+      var m = tok(s);
+      turn(f, m[0], m[1]);
+      if (out) rec(out, m[0], m[1]);
+    });
+  }
+  function invAlg(alg) {
+    return alg.split(' ').filter(function (x) { return x; }).map(tok).reverse().map(function (m) {
+      return m[1] === 1 ? m[0] + "'" : m[1] === 2 ? m[0] + '2' : m[0];
+    }).join(' ');
+  }
+  function conj(alg, name, t) {             // m · alg · m⁻¹
+    var m = t === 1 ? name : t === 2 ? name + '2' : name + "'";
+    return m + ' ' + alg + ' ' + invAlg(m);
+  }
+
+  // ---- 棱块与角块 ----
+  var CORNERS = [], EDGES = [];
+  (function () {
+    function keyOf(ids) { return ids.map(function (i) { return (i / 9) | 0; }).sort().join(''); }
+    for (var x = -1; x <= 1; x++) for (var y = -1; y <= 1; y++) for (var z = -1; z <= 1; z++) {
+      var s = Math.abs(x) + Math.abs(y) + Math.abs(z), p = [x, y, z];
+      if (s !== 2 && s !== 3) continue;
+      var ns = [];
+      [x, y, z].forEach(function (c, k) { if (c === 1 || c === -1) { var n = [0, 0, 0]; n[k] = c; ns.push(n); } });
+      if (s === 3) {
+        var ud = ns.filter(function (n) { return n[1] !== 0; })[0], rest = ns.filter(function (n) { return n[1] === 0; });
+        var frame = eq(cross(ud, rest[0]), rest[1]) ? [ud, rest[0], rest[1]] : [ud, rest[1], rest[0]];   // 右手系顺序
+        var ids = frame.map(function (n) { return fid(p, n); });
+        CORNERS.push({ p: p, ids: ids, key: keyOf(ids) });
+      } else {
+        var prim = ns.filter(function (n) { return n[1] !== 0; })[0] || ns.filter(function (n) { return n[2] !== 0; })[0];
+        var other = ns[0] === prim ? ns[1] : ns[0];
+        var eids = [fid(p, prim), fid(p, other)];
+        EDGES.push({ p: p, ids: eids, key: keyOf(eids), pset: prim[1] !== 0 ? '03' : '25' });
+      }
+    }
+  })();
+  function col(i) { return (i / 9) | 0; }
+  function homeOf(f, list, i) {
+    var key = list[i].ids.map(function (id) { return col(f[id]); }).sort().join('');
+    for (var j = 0; j < list.length; j++) if (list[j].key === key) return j;
+    return -1;
+  }
+  function homeCorner(f, i) { return homeOf(f, CORNERS, i); }
+  function homeEdge(f, i) { return homeOf(f, EDGES, i); }
+  function oriCorner(f, i) {                // 0 = 已正；1 / 2 = 两种扭转方向
+    var ids = CORNERS[i].ids;
+    for (var k = 0; k < 3; k++) { var c = col(f[ids[k]]); if (c === 0 || c === 3) return k; }
+    return 0;
+  }
+  function flipEdge(f, i) { var e = EDGES[i]; return e.pset.indexOf(col(f[e.ids[0]])) < 0; }
+
+  // ---- 公式效果实测 ----
+  function imageOf(alg, list, home) {
+    var f = solved(); runAlg(f, alg);
+    return list.map(function (_, i) { for (var j = 0; j < list.length; j++) if (home(f, j) === i) return j; return -1; });
+  }
+  function orbit3(img) {
+    for (var i = 0; i < img.length; i++) {
+      if (img[i] === i) continue;
+      var o = [i, img[i], img[img[i]]];
+      if (o[0] === o[1] || o[1] === o[2] || o[0] === o[2] || img[o[2]] !== i) return null;
+      for (var j = 0; j < img.length; j++) if (o.indexOf(j) < 0 && img[j] !== j) return null;
+      return o;
+    }
+    return null;
+  }
+  function allHome(alg, list, home) {
+    var f = solved(); runAlg(f, alg);
+    for (var i = 0; i < list.length; i++) if (home(f, i) !== i) return false;
+    return true;
+  }
+
+  // ---- setup 搜索 ----
+  var G2 = [];
+  ['U', 'D'].forEach(function (n) { G2.push([n, 1], [n, 2], [n, 3]); });
+  ['R', 'L', 'F', 'B'].forEach(function (n) { G2.push([n, 2]); });
+  function mv(p, name, t) { var m = MOVE[name]; if (p[m[0]] !== m[1]) return p; for (; t > 0; t--) p = rotAxis(p, m[0], m[2]); return p; }
+
+  // 枚举 setup，并在同一轮枚举里比较所有基础公式（含逆公式），返回总步数最短者
+  function bestSetup(points, algs, maxDepth) {
+    var two = points.length === 2, best = null, seq = [], minLen = 1e9, i;
+    for (i = 0; i < algs.length; i++) if (algs[i].len < minLen) minLen = algs[i].len;
+    function take(algStr, len) {
+      var cost = len + 2 * seq.length;
+      if (!best || cost < best.cost) best = { S: seq.slice(), alg: algStr, cost: cost };
+    }
+    function check(cur) {
+      for (var k = 0; k < algs.length; k++) {
+        var A = algs[k], ob = A.orbit;
+        if (two) {
+          if (eq(cur[0], ob[0]) && eq(cur[1], ob[1])) take(A.alg, A.len);
+          else if (eq(cur[0], ob[1]) && eq(cur[1], ob[0])) take(A.alg, A.len);
+        } else {
+          if (!eq(cur[0], ob[0])) continue;
+          if (eq(cur[1], ob[1]) && eq(cur[2], ob[2])) take(A.alg, A.len);
+          else if (eq(cur[1], ob[2]) && eq(cur[2], ob[1])) take(A.inv, A.len);
+        }
+      }
+    }
+    function dfs(cur, d, last) {
+      if (d === 0) { check(cur); return; }
+      for (var k = 0; k < 18; k++) {
+        var name = FACES[k / 3 | 0], t = k % 3 + 1;
+        if (name === last) continue;
+        seq.push([name, t]);
+        dfs(cur.map(function (p) { return mv(p, name, t); }), d - 1, name);
+        seq.pop();
+      }
+    }
+    for (var d = 0; d <= maxDepth; d++) {
+      dfs(points, d, '');
+      if (best && best.cost <= minLen + 2 * d) break;
+    }
+    return best;
+  }
+  function search(points, pred, maxDepth, opts) {
+    var seq = [];
+    function dfs(pts, d, last) {
+      if (d === 0) return pred(pts);
+      for (var i = 0; i < opts.length; i++) {
+        var name = opts[i][0], t = opts[i][1];
+        if (name === last) continue;
+        seq.push(opts[i]);
+        if (dfs(pts.map(function (p) { return mv(p, name, t); }), d - 1, name)) return true;
+        seq.pop();
+      }
+      return false;
+    }
+    for (var d = 0; d <= maxDepth; d++) {
+      seq.length = 0;
+      if (dfs(points, d, '')) return seq.slice();
+    }
+    return null;
+  }
+  function play(f, out, seq) { seq.forEach(function (m) { turn(f, m[0], m[1]); rec(out, m[0], m[1]); }); }
+  function playInv(f, out, seq) {
+    for (var k = seq.length - 1; k >= 0; k--) { var m = seq[k]; turn(f, m[0], 4 - m[1]); rec(out, m[0], 4 - m[1]); }
+  }
+
+  // ---- 求解各阶段 ----
+  // 逐块归位：每次用「setup · 三循环 · setup⁻¹」把一个错位块送回家，优先一次归位三块
+  function permutePieces(f, out, list, home, algs) {
+    for (var guard = 0; guard < 14; guard++) {
+      var mis = [], i;
+      for (i = 0; i < list.length; i++) if (home(f, i) !== i) mis.push(i);
+      if (!mis.length) return true;
+      if (mis.length === 2) return false;
+      var a = mis[0], h = home(f, a), c0 = home(f, h), best = null;
+      if (c0 !== a && c0 !== h) best = bestSetup([list[a].p, list[h].p, list[c0].p], algs, 5);
+      if (!best) {
+        for (i = 0; i < mis.length; i++) {
+          var c = mis[i];
+          if (c === a || c === h) continue;
+          var r = bestSetup([list[a].p, list[h].p, list[c].p], algs, 5);
+          if (r && (!best || r.cost < best.cost)) best = r;
+        }
+      }
+      if (!best) return false;
+      play(f, out, best.S); runAlg(f, best.alg, out); playInv(f, out, best.S);
+    }
+    return false;
+  }
+
+  var UFR = 0;
+  CORNERS.forEach(function (c, i) { if (eq(c.p, [1, 1, 1])) UFR = i; });
+  var X2 = "R' D' R D R' D' R D";
+  function twistPhase(f, out) {             // 经典流程：顶层的角依次在 UFR 位拧正，U 转满一圈后其余自动复原
+    for (var guard = 0; guard < 10; guard++) {
+      var bad = [], i, j;
+      for (i = 0; i < 8; i++) if (oriCorner(f, i)) bad.push(i);
+      if (!bad.length) return true;
+      var pair = null;                      // 优先挑一对扭转方向相反的角
+      for (i = 0; i < bad.length && !pair; i++) for (j = i + 1; j < bad.length; j++) {
+        if (oriCorner(f, bad[i]) !== oriCorner(f, bad[j])) { pair = [bad[i], bad[j]]; break; }
+      }
+      if (!pair) pair = [bad[0], bad[1]];
+      var others = bad.filter(function (k) { return k !== pair[0] && k !== pair[1]; });
+      var pts = [CORNERS[pair[0]].p, CORNERS[pair[1]].p].concat(others.map(function (k) { return CORNERS[k].p; }));
+      // 用不改变朝向的 G2 转动，把这一对送到顶层（其余待拧的角留在底层）
+      var Q = search(pts, function (q) {
+        for (var k = 2; k < q.length; k++) if (q[k][1] !== -1) return false;
+        return q[0][1] === 1 && q[1][1] === 1;
+      }, 3, G2);
+      if (!Q) Q = search(pts.slice(0, 2), function (q) { return q[0][1] === 1 && q[1][1] === 1; }, 3, G2);
+      if (!Q) return false;
+      play(f, out, Q);
+      for (i = 0; i < 4; i++) {
+        for (var g = 0; g < 3 && oriCorner(f, UFR) !== 0; g++) runAlg(f, X2, out);   // 两遍一组：单遍会换位
+        runAlg(f, 'U', out);
+      }
+      playInv(f, out, Q);
+    }
+    for (var z = 0; z < 8; z++) if (oriCorner(f, z)) return false;
+    return true;
+  }
+
+  function flipPhase(f, out, algs) {        // 成对翻转朝向错误的棱
+    for (var guard = 0; guard < 8; guard++) {
+      var bad = [], i;
+      for (i = 0; i < 12; i++) if (flipEdge(f, i)) bad.push(i);
+      if (!bad.length) return true;
+      if (bad.length % 2) return false;
+      var best = bestSetup([EDGES[bad[0]].p, EDGES[bad[1]].p], algs, 5);
+      if (!best) return false;
+      play(f, out, best.S); runAlg(f, best.alg, out); playInv(f, out, best.S);
+    }
+    return false;
+  }
+
+  function simplify(moves) {                // 合并相邻的同面转动
+    var changed = true;
+    while (changed) {
+      changed = false;
+      var out = [];
+      for (var i = 0; i < moves.length; i++) {
+        var m = tok(moves[i]), last = out.length ? tok(out[out.length - 1]) : null;
+        if (last && last[0] === m[0]) {
+          var t = (last[1] + m[1]) % 4;
+          out.pop();
+          if (t) rec(out, m[0], t);
+          changed = true;
+        } else out.push(moves[i]);
+      }
+      moves = out;
+    }
+    return moves;
+  }
+
+  function isSolved(f) { for (var i = 0; i < 54; i++) if (f[i] !== i) return false; return true; }
+  function solve(f0, tools) {
+    var f = f0.slice(), out = [], seen = [0, 0, 0, 0, 0, 0, 0, 0], cycles = 0, i, j;
+    for (i = 0; i < 8; i++) {               // 角块排列若是奇排列，先走一步把奇偶性掰正
+      if (seen[i]) continue;
+      cycles++;
+      for (j = i; !seen[j]; j = homeCorner(f, j)) seen[j] = 1;
+    }
+    if ((8 - cycles) % 2 === 1) { turn(f, 'R', 1); out.push('R'); }
+    if (!permutePieces(f, out, CORNERS, homeCorner, tools.corners)) return null;
+    if (!twistPhase(f, out)) return null;
+    if (!permutePieces(f, out, EDGES, homeEdge, tools.edges)) return null;
+    if (!flipPhase(f, out, tools.flips)) return null;
+    return isSolved(f) ? simplify(out) : null;
+  }
+
+  // ---- 工具箱：每条公式启动时都对着还原态实测，测不过就不启用 ----
+  function mkAlg(alg, list, home) {
+    var o = orbit3(imageOf(alg, list, home));
+    if (!o) return null;
+    return { alg: alg, inv: invAlg(alg), len: alg.split(' ').length, orbit: o.map(function (k) { return list[k].p; }) };
+  }
+  function detectTools() {
+    var tools = { corners: [], edges: [], flips: [] }, i, c, f;
+    var A = "R' F R' B2 R F' R' B2 R2", Ua = "R U' R U R U R U' R' U' R2", FL = "M U M U M U2 M' U M' U M' U2";
+    var cs = [A];
+    ['R', 'L', 'F', 'B', 'D'].forEach(function (n) { cs.push(conj(A, n, 2)); });
+    cs.push("U R U' L' U R' U' L");
+    for (i = 0; i < cs.length; i++) { c = mkAlg(cs[i], CORNERS, homeCorner); if (c) tools.corners.push(c); }
+    var es = [Ua];
+    ['R', 'L', 'F', 'B'].forEach(function (n) { es.push(conj(Ua, n, 2)); });
+    es.push(conj(Ua, 'D', 1), conj(Ua, 'D', 3));
+    for (i = 0; i < es.length; i++) {
+      c = allHome(es[i], CORNERS, homeCorner) ? mkAlg(es[i], EDGES, homeEdge) : null;
+      if (c) tools.edges.push(c);
+    }
+    var fs = [FL];
+    ['U', 'R', 'L', 'F', 'B'].forEach(function (n) { fs.push(conj(FL, n, n === 'U' ? 1 : 2)); });
+    for (i = 0; i < fs.length; i++) {
+      f = solved(); runAlg(f, fs[i]);
+      var bad = [];
+      for (var k = 0; k < 12; k++) if (flipEdge(f, k)) bad.push(EDGES[k].p);
+      if (bad.length === 2 && allHome(fs[i], CORNERS, homeCorner) && allHome(fs[i], EDGES, homeEdge)) {
+        tools.flips.push({ alg: fs[i], inv: fs[i], len: fs[i].split(' ').length, orbit: bad });
+      }
+    }
+    if (!tools.flips.length) {
+      // 记住的翻棱公式不可靠时：在 <M, U> 子群里 BFS 找一条「只翻两条棱、其余不动」的公式
+      var KEY = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 19, 25, 37, 46, 52, 31];
+      var ms = [['M', 1], ['M', 2], ['M', 3], ['U', 1], ['U', 2], ['U', 3]];
+      var q = [solved()], qi = 0, seen = Object.create(null), par = [-1], pm = [null];
+      var key = function (x) { var s = ''; for (var r = 0; r < KEY.length; r++) s += String.fromCharCode(65 + x[KEY[r]]); return s; };
+      seen[key(q[0])] = true;
+      while (qi < q.length && !tools.flips.length) {
+        var cur = q[qi], k0 = qi; qi++;
+        for (var m = 0; m < 6; m++) {
+          var g = cur.slice(); turn(g, ms[m][0], ms[m][1]);
+          var kk = key(g);
+          if (seen[kk]) continue;
+          seen[kk] = true; q.push(g); par.push(k0); pm.push(ms[m]);
+          var fl = [], a;
+          for (a = 0; a < 8; a++) if (homeCorner(g, a) !== a || oriCorner(g, a)) fl.push(a);
+          for (a = 0; a < 12; a++) if (homeEdge(g, a) !== a) fl.push(a); else if (flipEdge(g, a)) fl.push(a);
+          if (fl.length === 2) {
+            var sq = [], cu = q.length - 1;
+            while (cu > 0) { sq.push(pm[cu]); cu = par[cu]; }
+            sq.reverse();
+            tools.flips.push({ alg: sq.map(function (x) { return x[1] === 1 ? x[0] : x[1] === 2 ? x[0] + '2' : x[0] + "'"; }).join(' '),
+                               inv: '', len: sq.length, orbit: fl.map(function (k2) { return EDGES[k2].p; }) });
+          }
+        }
+      }
+    }
+    return tools;
+  }
+
+  function randScramble(n) {                // 随机打乱，不出现连续的同面转动
+    var out = [], last = '';
+    while (out.length < n) {
+      var name = FACES[(Math.random() * 6) | 0], t = 1 + ((Math.random() * 3) | 0);
+      if (name === last) continue;
+      last = name;
+      out.push(t === 1 ? name : t === 2 ? name + '2' : name + "'");
+    }
+    return out;
+  }
+
+  return { MOVE: MOVE, FACES: FACES, rotAxis: rotAxis, faceOf: faceOf, solved: solved, turn: turn, tok: tok,
+           isSolved: isSolved, solve: solve, detectTools: detectTools, randScramble: randScramble };
+})();
+
+// ============================ 场景与动画 ============================
+(function () {
+  'use strict';
+  var S = Solver;
+  function fail(msg) {
+    document.getElementById('err').style.display = 'flex';
+    document.getElementById('errMsg').textContent = msg;
+  }
+  if (!window.THREE) { fail('Three.js 未能从 CDN 加载，请检查网络后刷新。'); return; }
+  var tools = S.detectTools();
+  if (!tools.corners.length || !tools.edges.length || !tools.flips.length) { fail('内置公式自检未通过，求解器无法工作。'); return; }
+
+  var canvas = document.getElementById('gl'), renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+  } catch (e) { fail('当前浏览器不支持 WebGL。'); return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x30344a, 0.85));
+  var key = new THREE.DirectionalLight(0xffffff, 0.95); key.position.set(6, 9, 7); scene.add(key);
+  var fill = new THREE.DirectionalLight(0xb9c4ff, 0.35); fill.position.set(-7, -4, -5); scene.add(fill);
+
+  var HEX = [0xf3f3f3, 0xc41e3a, 0x009e60, 0xffd500, 0xff5800, 0x0051ba];
+  var stickerMats = HEX.map(function (c) { return new THREE.MeshStandardMaterial({ color: c, roughness: 0.32, metalness: 0.05 }); });
+  var bodyMat = new THREE.MeshStandardMaterial({ color: 0x0c0c10, roughness: 0.6, metalness: 0.1 });
+  var bodyGeo = new THREE.BoxGeometry(0.97, 0.97, 0.97);
+  var stickerGeo = (function () {            // 圆角贴纸
+    var h = 0.42, r = 0.12, sh = new THREE.Shape();
+    sh.moveTo(-h + r, -h); sh.lineTo(h - r, -h); sh.quadraticCurveTo(h, -h, h, -h + r);
+    sh.lineTo(h, h - r); sh.quadraticCurveTo(h, h, h - r, h);
+    sh.lineTo(-h + r, h); sh.quadraticCurveTo(-h, h, -h, h - r);
+    sh.lineTo(-h, -h + r); sh.quadraticCurveTo(-h, -h, -h + r, -h);
+    return new THREE.ShapeGeometry(sh, 6);
+  })();
+
+  var cubies = [], Z = new THREE.Vector3(0, 0, 1);
+  for (var x = -1; x <= 1; x++) for (var y = -1; y <= 1; y++) for (var z = -1; z <= 1; z++) {
+    if (!x && !y && !z) continue;
+    var g = new THREE.Group(), p = [x, y, z], cs = [x, y, z];
+    g.add(new THREE.Mesh(bodyGeo, bodyMat));
+    cs.forEach(function (c, k) {
+      if (c !== 1 && c !== -1) return;
+      var n = [0, 0, 0]; n[k] = c;
+      var st = new THREE.Mesh(stickerGeo, stickerMats[S.faceOf(n)]);
+      st.quaternion.setFromUnitVectors(Z, new THREE.Vector3(n[0], n[1], n[2]));
+      st.position.set(n[0] * 0.487, n[1] * 0.487, n[2] * 0.487);
+      g.add(st);
+    });
+    g.position.set(x, y, z);
+    scene.add(g);
+    cubies.push({ pos: p, q: new THREE.Quaternion(), obj: g });
+  }
+
+  // ---- 镜头 ----
+  var cam = { theta: Math.PI / 4, phi: 1.02, r: 8.6 }, dragging = false, lastX = 0, lastY = 0, idleT = 0;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  canvas.addEventListener('pointerdown', function (e) { dragging = true; lastX = e.clientX; lastY = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    cam.theta -= (e.clientX - lastX) * 0.008;
+    cam.phi = clamp(cam.phi - (e.clientY - lastY) * 0.008, 0.25, Math.PI - 0.25);
+    lastX = e.clientX; lastY = e.clientY; idleT = 0;
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { canvas.addEventListener(ev, function () { dragging = false; }); });
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    cam.r = clamp(cam.r * (e.deltaY > 0 ? 1.08 : 0.925), 5, 16);
+  }, { passive: false });
+
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    fxCv.width = w; fxCv.height = h;
+  }
+
+  // ---- 逐层转动 ----
+  var F = S.solved();
+  var AXV = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+  var qTmp = new THREE.Quaternion(), anim = null;
+  function startMove(name, turns, dur, done) {
+    var m = S.MOVE[name], list = [];
+    cubies.forEach(function (c) {
+      if (c.pos[m[0]] !== m[1]) return;
+      c.baseP = c.obj.position.clone();
+      c.baseQ = c.obj.quaternion.clone();
+      list.push(c);
+    });
+    anim = { name: name, turns: turns, list: list, t: 0, dur: Math.max(0.035, dur), axis: AXV[m[0]], sgn: m[2], done: done };
+  }
+  function updateAnim(dt) {
+    if (!anim) return;
+    anim.t = Math.min(1, anim.t + dt / anim.dur);
+    var u = anim.t, e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    var full = anim.sgn * (Math.PI / 2) * anim.turns;
+    qTmp.setFromAxisAngle(anim.axis, full * e);
+    anim.list.forEach(function (c) {
+      c.obj.position.copy(c.baseP).applyQuaternion(qTmp);
+      c.obj.quaternion.copy(qTmp).multiply(c.baseQ);
+    });
+    if (anim.t < 1) return;
+    qTmp.setFromAxisAngle(anim.axis, full);
+    anim.list.forEach(function (c) {          // 提交：逻辑坐标、累积朝向、贴纸状态一起更新
+      for (var r = 0; r < anim.turns; r++) c.pos = S.rotAxis(c.pos, S.MOVE[anim.name][0], anim.sgn);
+      c.q.premultiply(qTmp);
+      c.obj.position.set(c.pos[0], c.pos[1], c.pos[2]);
+      c.obj.quaternion.copy(c.q);
+    });
+    S.turn(F, anim.name, anim.turns);
+    var d = anim.done;
+    anim = null;
+    d();
+  }
+
+  // ---- 展开图 ----
+  var net = document.getElementById('net'), nctx = net.getContext('2d'), CELL = 45;
+  var CSSHEX = ['#f3f3f3', '#c41e3a', '#009e60', '#ffd500', '#ff5800', '#0051ba'];
+  var LAYOUT = [[1, 0], [2, 1], [1, 1], [3, 1], [0, 1], [1, 2]];   // U R F D L B
+  function drawNet() {
+    nctx.clearRect(0, 0, net.width, net.height);
+    for (var face = 0; face < 6; face++) {
+      var ox = LAYOUT[face][0] * CELL, oy = LAYOUT[face][1] * CELL;
+      for (var i = 0; i < 9; i++) {
+        var r = (i / 3) | 0, c = i % 3, px = ox + c * CELL + 2, py = oy + r * CELL + 2, s = CELL - 4, rad = 6;
+        nctx.fillStyle = CSSHEX[(F[face * 9 + i] / 9) | 0];
+        nctx.beginPath();
+        nctx.moveTo(px + rad, py);
+        nctx.arcTo(px + s, py, px + s, py + s, rad); nctx.arcTo(px + s, py + s, px, py + s, rad);
+        nctx.arcTo(px, py + s, px, py, rad); nctx.arcTo(px, py, px + s, py, rad);
+        nctx.closePath(); nctx.fill();
+      }
+    }
+  }
+
+  // ---- 流程 ----
+  var stageEl = document.getElementById('stage'), curEl = document.getElementById('cur'), progEl = document.getElementById('prog');
+  var solEl = document.getElementById('kSol'), msEl = document.getElementById('kMs'), loopEl = document.getElementById('kLoop');
+  var barEl = document.querySelector('#bar i'), toast = document.getElementById('toast');
+  var queue = [], phase = 'idle', idx = 0, total = 0, speed = 1, paused = false, loops = 0, SCRAMBLE = 20;
+  var fxCv = document.getElementById('fx'), fxCtx = fxCv.getContext('2d'), confetti = [];
+
+  function label(name, t) { return t === 1 ? name : t === 2 ? name + '2' : name + "'"; }
+  function setStage(text, ok) { stageEl.textContent = text; stageEl.className = ok ? 'ok' : ''; }
+  function push(list, dur, tag) {
+    list.forEach(function (s) { var m = S.tok(s); queue.push({ name: m[0], turns: m[1], dur: dur, tag: tag }); });
+  }
+  function updateHud() {
+    barEl.style.width = (total ? Math.min(1, idx / total) * 100 : 0) + '%';
+    progEl.textContent = '第 ' + Math.min(idx, total) + ' / ' + total + ' 步';
+  }
+  function pump() {
+    if (anim || paused || !queue.length) return;
+    var nx = queue.shift();
+    idx++;
+    curEl.textContent = label(nx.name, nx.turns);
+    updateHud();
+    startMove(nx.name, nx.turns, nx.dur / speed, function () {
+      drawNet();
+      if (queue.length) { pump(); return; }
+      if (nx.tag === 'scramble') beginSolve(); else finishSolve();
+    });
+  }
+  function beginSolve() {
+    setStage('正在计算解法…');
+    curEl.textContent = '…';
+    // 留一小段停顿让观众看清打乱后的状态；求解器只读取此刻的贴纸状态 F
+    setTimeout(function () {
+      var t0 = performance.now();
+      var solution = S.solve(F.slice(), tools);
+      var ms = performance.now() - t0;
+      if (!solution) { setStage('求解失败', false); setTimeout(startCycle, 3500); return; }
+      msEl.textContent = ms < 1 ? '<1 ms' : Math.round(ms) + ' ms';
+      solEl.textContent = solution.length;
+      var dur = clamp(22 / solution.length, 0.07, 0.2);
+      push(solution, dur, 'solve');
+      phase = 'solving'; idx = 0; total = solution.length;
+      setStage('求解中 · 逐层转动还原');
+      pump();
+    }, 700);
+  }
+  function finishSolve() {
+    if (!S.isSolved(F)) { setStage('求解结果校验未通过', false); setTimeout(startCycle, 4000); return; }
+    loops++;
+    loopEl.textContent = loops;
+    phase = 'solved'; curEl.textContent = '✓'; setStage('已还原', true);
+    toast.querySelector('small').textContent = '打乱 ' + SCRAMBLE + ' 步 · 还原 ' + total + ' 步 · 求解 ' + msEl.textContent;
+    toast.classList.add('show');
+    burst();
+    setTimeout(function () { toast.classList.remove('show'); }, 3200);
+    setTimeout(startCycle, 4200);
+  }
+  function startCycle() {
+    var sc = S.randScramble(SCRAMBLE);
+    push(sc, 0.1, 'scramble');
+    phase = 'scrambling'; idx = 0; total = sc.length;
+    setStage('随机打乱 ' + SCRAMBLE + ' 步');
+    solEl.textContent = '—'; msEl.textContent = '—';
+    updateHud();
+    pump();
+  }
+
+  // ---- 庆祝彩纸 ----
+  function burst() {
+    for (var i = 0; i < 150; i++) {
+      confetti.push({ x: fxCv.width / 2 + (Math.random() - 0.5) * 160, y: fxCv.height * 0.45,
+                      vx: (Math.random() - 0.5) * 540, vy: -Math.random() * 640 - 120, w: 5 + Math.random() * 6, h: 8 + Math.random() * 8,
+                      a: Math.random() * 6.28, va: (Math.random() - 0.5) * 12, life: 2.2 + Math.random() * 0.8, c: CSSHEX[i % 6] });
+    }
+  }
+  function updateConfetti(dt) {
+    fxCtx.clearRect(0, 0, fxCv.width, fxCv.height);
+    for (var i = confetti.length - 1; i >= 0; i--) {
+      var p = confetti[i];
+      p.life -= dt;
+      if (p.life <= 0) { confetti.splice(i, 1); continue; }
+      p.vy += 900 * dt;
+      p.vx *= 0.99;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+      fxCtx.save();
+      fxCtx.translate(p.x, p.y); fxCtx.rotate(p.a);
+      fxCtx.globalAlpha = Math.min(1, p.life);
+      fxCtx.fillStyle = p.c;
+      fxCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      fxCtx.restore();
+    }
+  }
+
+  // ---- 控制 ----
+  document.querySelectorAll('[data-sp]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      speed = +b.getAttribute('data-sp');
+      document.querySelectorAll('[data-sp]').forEach(function (o) { o.className = o === b ? 'on' : ''; });
+    });
+  });
+  var pauseBtn = document.getElementById('pause');
+  pauseBtn.addEventListener('click', function () {
+    paused = !paused;
+    pauseBtn.textContent = paused ? '继续' : '暂停';
+    pauseBtn.className = paused ? 'on' : '';
+  });
+
+  window.addEventListener('resize', resize);
+  resize();
+  drawNet();
+  var last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!paused) updateAnim(dt);
+    idleT += dt;
+    if (!dragging && idleT > 3 && !paused) cam.theta += dt * 0.1;   // 空闲时缓慢自转
+    camera.position.set(cam.r * Math.sin(cam.phi) * Math.sin(cam.theta), cam.r * Math.cos(cam.phi), cam.r * Math.sin(cam.phi) * Math.cos(cam.theta));
+    camera.lookAt(0, 0, 0);
+    if (confetti.length) updateConfetti(dt);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(loop);
+  startCycle();
+})();
+</script>
+</body>
+</html>

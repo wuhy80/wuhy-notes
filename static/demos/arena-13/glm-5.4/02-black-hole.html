@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>黑洞 · 原生 WebGL 着色器</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+         color: #d9c7a7; font: 16px/1.6 system-ui, "Microsoft YaHei", sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="msg" hidden></div>
+<script id="vs" type="x-shader/x-vertex">
+attribute vec2 a_pos;
+void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
+</script>
+<script id="fs" type="x-shader/x-fragment">
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform vec2  u_res;
+uniform float u_time;
+
+// 史瓦西半径 Rs = 1；吸积盘位于赤道面 y = 0
+const float R_IN  = 2.6;
+const float R_OUT = 11.0;
+
+// ---------------- 哈希与噪声 ----------------
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec3 hash33(vec3 p3) {
+  p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yxz + 33.33);
+  return fract((p3.xxy + p3.yxx) * p3.zyx);
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i),                 hash12(i + vec2(1.0, 0.0)), f.x),
+             mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) {
+    s += a * noise(p);
+    p = p * 2.03 + 17.1;
+    a *= 0.5;
+  }
+  return s;
+}
+
+// ---------------- 背景星空（会被引力透镜扭曲） ----------------
+vec3 sky(vec3 d) {
+  vec3 col = vec3(0.0);
+  // 一条淡淡的银河带，让透镜弯曲看得出来
+  float band = exp(-d.y * d.y * 9.0);
+  vec3 neb = mix(vec3(0.16, 0.09, 0.36), vec3(0.04, 0.17, 0.38), fbm(d.xy * 2.0 + 3.0));
+  col += neb * band * (0.30 + 0.70 * fbm(d.zy * 3.5 + 1.3)) * 1.1;
+  col += vec3(0.35, 0.12, 0.30) * band * fbm(d.xz * 5.0 + 9.0) * 0.5;
+
+  // 三层星点
+  for (int i = 0; i < 3; i++) {
+    float scale = 90.0 + float(i) * 70.0;
+    vec3 p  = d * scale;
+    vec3 id = floor(p);
+    vec3 f  = fract(p) - 0.5;
+    vec3 h  = hash33(id);
+    vec3 off = (h - 0.5) * 0.7;
+    float dist = length(f - off);
+    float star = step(0.88, h.x);
+    float b = (h.x - 0.88) / 0.12;
+    float tw = 0.72 + 0.28 * sin(u_time * (1.0 + h.y * 3.0) + h.z * 6.2831);
+    float s = star * b * tw * smoothstep(0.085, 0.0, dist);
+    vec3 tint = mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.86, 0.66), h.y);
+    col += s * tint * 1.6;
+  }
+  return col;
+}
+
+// ---------------- 吸积盘 ----------------
+// p      穿越赤道面的位置
+// toObs  该点处光线朝向观察者的方向（用于相对论多普勒）
+vec3 disk(vec3 p, vec3 toObs, out float alpha) {
+  float r = length(p.xz);
+  float u = (r - R_IN) / (R_OUT - R_IN);
+
+  // 开普勒较差自转：内圈快、外圈慢（把坐标反向旋转即可得到「流动」的纹理）
+  float ang = u_time * 2.6 / pow(r, 1.5);
+  float ca = cos(ang), sa = sin(ang);
+  vec2 q = vec2(p.x * ca - p.z * sa, p.x * sa + p.z * ca);
+
+  float ring = fbm(vec2(r * 3.1 + 1.7, 0.0));                 // 环状细丝
+  float n1 = fbm(q * 0.42 + vec2(0.0, r * 0.9));               // 大团
+  float n2 = fbm(q * 1.55 + 7.3);                              // 细节
+  float dens = smoothstep(0.16, 0.78, ring * 0.62 + n1 * 0.50 + n2 * 0.34);
+  dens *= smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.55, u);
+
+  // 温度：内白黄，外橙红
+  vec3 c = mix(vec3(1.0, 0.97, 0.90), vec3(1.0, 0.56, 0.18), smoothstep(0.0, 0.55, u));
+  c = mix(c, vec3(0.78, 0.18, 0.05), smoothstep(0.5, 1.0, u));
+  float e = (R_IN * R_IN) / (r * r);
+
+  // 一个绕行的热斑
+  vec2 dirp = p.xz / max(r, 1e-4);
+  float A = u_time * 0.9;
+  float spot = exp(-(r - 3.3) * (r - 3.3) * 5.0) * pow(0.5 + 0.5 * dot(dirp, vec2(cos(A), sin(A))), 10.0);
+
+  // 相对论多普勒 + 引力红移
+  vec3 vdir = normalize(vec3(p.z, 0.0, -p.x));                 // 圆轨道切向
+  float beta = clamp(1.0 / sqrt(2.0 * max(r - 1.0, 0.6)), 0.0, 0.7);
+  float gamma = 1.0 / sqrt(1.0 - beta * beta);
+  float dopp = 1.0 / (gamma * (1.0 - beta * dot(vdir, toObs)));
+  float boost = pow(dopp, 3.0);
+  float grav = sqrt(max(1.0 - 1.0 / r, 0.0));
+
+  c = mix(c, vec3(1.0, 0.99, 1.0), clamp((dopp - 1.0) * 0.9, 0.0, 0.7));   // 接近侧偏蓝白
+  c *= mix(vec3(1.0, 0.60, 0.42), vec3(1.0), clamp(dopp, 0.0, 1.0));       // 远离侧偏红
+
+  alpha = clamp(dens * 1.7, 0.0, 1.0) * smoothstep(0.0, 0.04, u) * smoothstep(1.0, 0.7, u);
+  return c * (e * dens * 1.5 + spot * 1.4) * boost * grav * 1.5;
+}
+
+void main() {
+  vec2 uv = (gl_FragCoord.xy * 2.0 - u_res) / u_res.y;
+
+  // 镜头缓慢环绕黑洞，略微俯视吸积盘
+  float t = u_time * 0.045;
+  float dist = 26.0;
+  vec3 ro = vec3(dist * cos(t), 6.5 + 1.5 * sin(t * 0.7), dist * sin(t));
+  vec3 fw = normalize(-ro);
+  vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));
+  vec3 up = cross(rt, fw);
+  vec3 rd = normalize(fw * 1.9 + rt * uv.x + up * uv.y);
+
+  // 光线始终落在一个过中心的平面内：用 Binet 方程  u'' + u = 3/2 u^2  以 RK4 积分
+  vec3 e1 = normalize(ro);
+  vec3 tmp = rd - dot(rd, e1) * e1;
+  vec3 e2 = tmp / max(length(tmp), 1e-6);
+  float b = max(length(cross(ro, rd)), 1e-4);
+
+  float u  = 1.0 / length(ro);
+  float du = -dot(rd, e1) / b;
+  float phi = 0.0;
+  float yPrev = e1.y;
+
+  vec3 col = vec3(0.0);
+  float T = 1.0;
+  bool captured = false;
+  const float dphi = 0.045;
+
+  for (int i = 0; i < 260; i++) {
+    float v = du;
+    vec2 k1 = vec2(v, -u + 1.5 * u * u);
+    float u2 = u + 0.5 * dphi * k1.x; float v2 = v + 0.5 * dphi * k1.y;
+    vec2 k2 = vec2(v2, -u2 + 1.5 * u2 * u2);
+    float u3 = u + 0.5 * dphi * k2.x; float v3 = v + 0.5 * dphi * k2.y;
+    vec2 k3 = vec2(v3, -u3 + 1.5 * u3 * u3);
+    float u4 = u + dphi * k3.x;       float v4 = v + dphi * k3.y;
+    vec2 k4 = vec2(v4, -u4 + 1.5 * u4 * u4);
+    float uN = u + dphi / 6.0 * (k1.x + 2.0 * k2.x + 2.0 * k3.x + k4.x);
+    float vN = v + dphi / 6.0 * (k1.y + 2.0 * k2.y + 2.0 * k3.y + k4.y);
+    float phiN = phi + dphi;
+    float yN = cos(phiN) * e1.y + sin(phiN) * e2.y;
+
+    // 穿越赤道面 → 采样吸积盘
+    if (yPrev * yN < 0.0) {
+      float f = yPrev / (yPrev - yN);
+      float ph = phi + f * dphi;
+      float uh = u + (uN - u) * f;
+      float vh = v + (vN - v) * f;
+      vec3 p = (cos(ph) * e1 + sin(ph) * e2) / uh;
+      float rr = length(p.xz);
+      if (rr > R_IN && rr < R_OUT) {
+        vec3 dir = normalize(-vh * (cos(ph) * e1 + sin(ph) * e2) + uh * (-sin(ph) * e1 + cos(ph) * e2));
+        float a;
+        vec3 e = disk(p, dir, a);
+        col += T * e;
+        T *= (1.0 - a);
+      }
+    }
+
+    u = uN; du = vN; phi = phiN; yPrev = yN;
+
+    if (u > 1.0) { captured = true; break; }                 // 落入事件视界
+    if (u < 0.0196 && du < 0.0) { break; }                   // 逃逸到远处
+    if (T < 0.02) break;
+  }
+
+  if (!captured && T > 0.02) {
+    vec3 outDir = normalize(-du * (cos(phi) * e1 + sin(phi) * e2) + u * (-sin(phi) * e1 + cos(phi) * e2));
+    col += T * sky(outDir);
+  }
+
+  // 色调映射 + 轻微暗角
+  col = 1.0 - exp(-col * 1.5);
+  col = pow(col, vec3(0.85));
+  float vig = smoothstep(1.9, 0.35, length(uv));
+  col *= 0.55 + 0.45 * vig;
+
+  gl_FragColor = vec4(col, 1.0);
+}
+</script>
+<script>
+(function () {
+  var canvas = document.getElementById('c');
+  var msg = document.getElementById('msg');
+  var gl = canvas.getContext('webgl', { antialias: false, alpha: false }) ||
+           canvas.getContext('experimental-webgl', { antialias: false, alpha: false });
+  if (!gl) { msg.hidden = false; msg.textContent = '当前浏览器不支持 WebGL，无法渲染黑洞。'; return; }
+
+  function src(id) { return document.getElementById(id).textContent; }
+  function compile(type, text) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, text);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      msg.hidden = false; msg.textContent = '着色器编译失败：' + gl.getShaderInfoLog(s);
+      throw new Error(gl.getShaderInfoLog(s));
+    }
+    return s;
+  }
+  var prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, src('vs')));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, src('fs')));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    msg.hidden = false; msg.textContent = '着色器链接失败：' + gl.getProgramInfoLog(prog);
+    return;
+  }
+  gl.useProgram(prog);
+
+  // 全屏三角形
+  var buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  var loc = gl.getAttribLocation(prog, 'a_pos');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  var uRes = gl.getUniformLocation(prog, 'u_res');
+  var uTime = gl.getUniformLocation(prog, 'u_time');
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.max(2, Math.floor(window.innerWidth * dpr));
+    canvas.height = Math.max(2, Math.floor(window.innerHeight * dpr));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var t0 = performance.now();
+  (function frame() {
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, (performance.now() - t0) / 1000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    requestAnimationFrame(frame);
+  })();
+})();
+</script>
+</body>
+</html>

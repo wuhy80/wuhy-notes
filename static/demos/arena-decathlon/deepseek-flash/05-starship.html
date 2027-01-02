@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>汐光舰队 · 星际战舰编队</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #03060d; color: #dff0ff; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; user-select: none; }
+  #stars-bg { position: fixed; inset: 0; background: radial-gradient(1200px 700px at 70% 20%, #14223f 0%, #070c18 55%, #02040a 100%); }
+  canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  .hud { position: fixed; left: 24px; bottom: 22px; pointer-events: none; text-shadow: 0 2px 18px rgba(0,20,40,.8); }
+  .hud h1 { margin: 0; font-size: 23px; letter-spacing: .16em; color: #eaf6ff; font-weight: 800; }
+  .hud p { margin: 6px 0 0; font-size: 11.5px; letter-spacing: .1em; color: #8fb7d8; }
+  .tag { position: fixed; right: 20px; top: 18px; padding: 8px 14px; border-radius: 99px; background: rgba(12,26,48,.55); border: 1px solid rgba(140,200,255,.28); color: #d7ecff; font-size: 12px; backdrop-filter: blur(8px); pointer-events: none; }
+  .chap { position: fixed; left: 50%; top: 26px; transform: translateX(-50%); font-size: 12px; letter-spacing: .3em; color: rgba(190,225,255,.75); pointer-events: none; transition: opacity .4s; }
+  .err { position: fixed; inset: 0; display: none; place-items: center; color: #fff; background: #060b16; font-size: 14px; z-index: 9; }
+  .loading { position: fixed; inset: 0; display: grid; place-items: center; color: #9fc9ea; font-size: 12px; letter-spacing: .25em; background: #03060d; transition: opacity .4s; }
+</style>
+</head>
+<body>
+<div id="stars-bg"></div>
+<canvas id="c"></canvas>
+<div id="fade"></div>
+<div class="loading" id="loading">正在编队出航…</div>
+<div class="chap" id="chap">01 · 舰队巡航</div>
+<div class="tag">体素舰队 · 70 秒自动巡游 · 47 艘战舰</div>
+<div class="hud"><h1>汐光舰队</h1><p>VOXEL ARMADA · 旗舰「汐光号」/ 编队 47 艘</p></div>
+<div class="err" id="err">Three.js 加载失败，请检查网络后刷新。</div>
+<script>
+(function () {
+  "use strict";
+  var CDN = ["https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js", "https://unpkg.com/three@0.149.0/build/three.min.js", "https://cdnjs.cloudflare.com/ajax/libs/three.js/r149/three.min.js"];
+  function load(i) { if (window.THREE) return init(); if (i >= CDN.length) { document.getElementById("err").style.display = "grid"; return; } var s = document.createElement("script"); s.src = CDN[i]; s.onload = function () { if (window.THREE) init(); else load(i + 1); }; s.onerror = function () { load(i + 1); }; document.head.appendChild(s); }
+  window.addEventListener("load", function () { load(0); });
+
+  function init() {
+    var T = window.THREE;
+    var canvas = document.getElementById("c");
+    var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6)); renderer.setSize(innerWidth, innerHeight); renderer.setClearColor(0x000000, 0);
+    renderer.outputEncoding = T.sRGBEncoding;
+    var scene = new T.Scene(); scene.fog = new T.FogExp2(0x040812, 0.0019);
+    var camera = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 2500);
+    var DUR = 70, INT_Y = 900;
+
+    // ---------- lights ----------
+    scene.add(new T.AmbientLight(0x9db6d8, 0.55));
+    var sunL = new T.DirectionalLight(0xfff1dc, 0.95); sunL.position.set(80, 120, 40); scene.add(sunL);
+    var rim = new T.DirectionalLight(0x4d7dff, 0.5); rim.position.set(-100, 40, -80); scene.add(rim);
+
+    // ---------- starfield & nebula ----------
+    function starfield(count, radius, color) {
+      var g = new T.BufferGeometry(); var pos = new Float32Array(count * 3);
+      for (var i = 0; i < count; i++) { var u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = radius * (0.55 + Math.random() * 0.6); var s = Math.sqrt(1 - u * u); pos[i * 3] = Math.cos(th) * s * r; pos[i * 3 + 1] = u * r; pos[i * 3 + 2] = Math.sin(th) * s * r; }
+      g.setAttribute("position", new T.BufferAttribute(pos, 3));
+      return new T.Points(g, new T.PointsMaterial({ color: color, size: 1.5, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false }));
+    }
+    scene.add(starfield(2600, 900, 0xffffff)); scene.add(starfield(900, 850, 0x9fc6ff));
+    function nebulaTex(c1, c2) { var cv = document.createElement("canvas"); cv.width = 512; cv.height = 512; var g = cv.getContext("2d"); var gr = g.createRadialGradient(256, 256, 20, 256, 256, 256); gr.addColorStop(0, c1); gr.addColorStop(0.5, c2); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); var t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; return t; }
+    function addNebula(x, y, z, s, c1, c2, op) { var m = new T.Mesh(new T.PlaneGeometry(s, s), new T.MeshBasicMaterial({ map: nebulaTex(c1, c2), transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false })); m.position.set(x, y, z); m.lookAt(0, 0, 0); scene.add(m); }
+    addNebula(-360, 120, -520, 620, "rgba(90,60,190,.75)", "rgba(50,30,110,.22)", 0.6);
+    addNebula(420, -120, -580, 720, "rgba(30,140,190,.6)", "rgba(20,60,110,.18)", 0.55);
+    addNebula(120, 280, -680, 560, "rgba(200,80,120,.42)", "rgba(90,30,60,.12)", 0.45);
+
+    // ---------- voxel fleet builder ----------
+    var palette = { hull: 0x6f849a, hullDark: 0x3f4f63, hullLight: 0x9db2c6, deck: 0x5a6d82, gold: 0xd6a94e, red: 0xb84a3d, teal: 0x3a8f9e, engine: 0x6fe6ff, window: 0xffdf9a, glow: 0x66d9ff, white: 0xdde8f2 };
+    var solidList = [], glowList = [], enginePts = [];
+    function voxelShip(builder, x, y, z, yaw, scale) {
+      var set = {}, list = [];
+      function add(vx, vy, vz, c) { var k = vx + "," + vy + "," + vz; if (!set[k]) { set[k] = { x: vx, y: vy, z: vz, c: c }; list.push(set[k]); } }
+      function boxFill(x0, x1, y0, y1, z0, z1, c) { for (var ix = x0; ix <= x1; ix++) for (var iy = y0; iy <= y1; iy++) for (var iz = z0; iz <= z1; iz++) add(ix, iy, iz, c); }
+      function ellHull(len, maxW, maxH, cy, cBase, cBelly) {
+        var z0 = -Math.floor(len / 2), z1 = Math.floor(len / 2);
+        for (var iz = z0; iz <= z1; iz++) {
+          var t = (iz - z0) / (len - 1); var prof = Math.pow(Math.max(0.05, Math.sin(Math.PI * Math.pow(t, 0.82))), 0.62);
+          var w = Math.round(maxW * prof), h = Math.max(1, Math.round(maxH * (0.55 + prof * 0.45)));
+          for (var ix = -w; ix <= w; ix++) for (var iy = -h; iy <= h; iy++) {
+            var nx = ix / (w + 0.2), ny = iy / (h + 0.2); if (nx * nx + ny * ny <= 1.02) add(ix, iy + cy, iz, iy < -h * 0.35 ? cBelly : (iy > h * 0.55 ? palette.hullLight : cBase));
+          }
+        }
+      }
+      function cull() { var out = []; list.forEach(function (v) { var n = 0; if (set[(v.x + 1) + "," + v.y + "," + v.z]) n++; if (set[(v.x - 1) + "," + v.y + "," + v.z]) n++; if (set[v.x + "," + (v.y + 1) + "," + v.z]) n++; if (set[v.x + "," + (v.y - 1) + "," + v.z]) n++; if (set[v.x + "," + v.y + "," + (v.z + 1)]) n++; if (set[v.x + "," + v.y + "," + (v.z - 1)]) n++; if (n < 6) out.push(v); }); return out; }
+      builder({ add: add, boxFill: boxFill, ellHull: ellHull, list: list, palette: palette, cull: cull });
+      var out = cull();
+      var cosY = Math.cos(yaw || 0), sinY = Math.sin(yaw || 0);
+      out.forEach(function (v) {
+        var wx = (v.x * cosY + v.z * sinY) * scale + x, wy = v.y * scale + y, wz = (-v.x * sinY + v.z * cosY) * scale + z;
+        if (isGlowColor(v.c)) glowList.push({ x: wx, y: wy, z: wz, c: v.c }); else solidList.push({ x: wx, y: wy, z: wz, c: v.c });
+      });
+    }
+    function isGlowColor(c) { return c === palette.engine || c === palette.window || c === palette.glow; }
+    function eGlow(x, y, z) { enginePts.push(x, y, z); }
+    // ---- flagship builder ----
+    function flagship(b) {
+      var P = palette;
+      b.ellHull(64, 9, 3, 0, P.hull, P.hullDark);
+      // gold side stripes
+      for (var z = -20; z <= 22; z++) { if (z % 3 !== 0) continue; for (var s = -1; s <= 1; s += 2) b.add(s * 8, 0, z, P.gold); }
+      // bow armor & accent
+      for (var z2 = -30; z2 <= -22; z2++) for (var y2 = -1; y2 <= 1; y2++) { b.add(0, y2, z2, P.deck); b.add(1, y2, z2, P.deck); b.add(-1, y2, z2, P.deck); }
+      b.add(0, 2, -28, P.red); b.add(0, 2, -26, P.gold);
+      // superstructure tiered
+      b.boxFill(-2, 2, 4, 5, -12, 6, P.hull);
+      b.boxFill(-2, 2, 6, 6, -8, 4, P.hullLight);
+      b.boxFill(-1, 1, 7, 7, -6, 2, P.hull);
+      b.boxFill(-1, 1, 8, 9, -4, -2, P.hullLight);
+      // bridge windows
+      for (var wx = -1; wx <= 1; wx++) b.add(wx, 9, -5, P.window);
+      b.add(-2, 7, -5, P.window); b.add(2, 7, -5, P.window);
+      // mast & antennas
+      b.boxFill(0, 0, 9, 13, 4, 4, P.hullLight); b.add(0, 14, 4, P.red); b.add(1, 10, 4, P.hull); b.add(-1, 10, 4, P.hull);
+      // side sponsons & hangar bay
+      b.boxFill(-11, -9, 0, 1, -4, 10, P.hullDark); b.boxFill(9, 11, 0, 1, -4, 10, P.hullDark);
+      b.add(-12, 1, 0, P.engine); b.add(12, 1, 0, P.engine); b.add(-12, 1, 4, P.engine); b.add(12, 1, 4, P.engine);
+      b.boxFill(-2, 2, 1, 2, 12, 16, P.hullDark);
+      for (var hx = -1; hx <= 1; hx++) { b.add(hx, 1, 16, P.glow); b.add(hx, 2, 16, P.window); }
+      // top turrets
+      [[-18, 3], [-13, 3], [-9, 4], [10, 4], [15, 4]].forEach(function (t) { b.boxFill(t[0] - 1, t[0] + 1, t[1], t[1] + 1, -2, 2, P.deck); b.add(t[0], t[1] + 2, 0, P.hullLight); });
+      // fins
+      for (var fz = 14; fz <= 24; fz++) { var fh = Math.round((fz - 14) * 0.4); for (var fy = 0; fy <= fh; fy++) { b.add(9 + (24 - fz < 4 ? 1 : 0), 2 + fy, fz, P.hullDark); b.add(-9 - (24 - fz < 4 ? 1 : 0), 2 + fy, fz, P.hullDark); } }
+      // engines
+      [[-6, 0], [0, 0], [6, 0]].forEach(function (e) { b.boxFill(e[0] - 1, e[0] + 1, e[1] - 1, e[1] + 1, 32, 34, P.hullDark); b.boxFill(e[0] - 1, e[0] + 1, e[1] - 1, e[1] + 1, 35, 36, P.engine); eGlow(e[0], e[1], 37); });
+    }
+    // ---- destroyer ----
+    function destroyer(b, variant) {
+      var P = palette; var base = variant ? P.hull : P.deck;
+      b.ellHull(26, 4, 2, 0, base, P.hullDark);
+      b.boxFill(-1, 1, 2, 3, 0, 6, P.hullLight); b.boxFill(-1, 1, 4, 4, 2, 4, P.hull);
+      b.add(-1, 3, 0, P.window); b.add(0, 3, 0, P.window); b.add(1, 3, 0, P.window);
+      b.add(0, 5, 4, P.red); b.add(0, 6, 4, P.hullLight);
+      b.boxFill(-5, -4, 0, 0, 2, 8, P.hullDark); b.boxFill(4, 5, 0, 0, 2, 8, P.hullDark);
+      b.add(-2, 0, 5, P.gold); b.add(2, 0, 5, P.gold);
+      b.boxFill(-3, -2, -1, 1, 12, 13, P.hullDark); b.boxFill(2, 3, -1, 1, 12, 13, P.hullDark);
+      b.boxFill(-3, -2, -1, 1, 14, 14, P.engine); b.boxFill(2, 3, -1, 1, 14, 14, P.engine);
+      eGlow(-2.5, 0, 15); eGlow(2.5, 0, 15);
+    }
+    // ---- frigate ----
+    function frigate(b, variant) {
+      var P = palette; var base = variant ? P.teal : P.hull;
+      b.ellHull(15, 2.5, 1.5, 0, base, P.hullDark);
+      b.boxFill(-1, 1, 2, 3, -2, 2, P.hullLight); b.add(0, 2, -2, P.window); b.add(-1, 2, -2, P.window); b.add(1, 2, -2, P.window);
+      b.boxFill(-3, -2, 0, 0, -1, 4, P.hullDark); b.boxFill(2, 3, 0, 0, -1, 4, P.hullDark);
+      b.add(0, 4, 1, P.gold); b.add(0, 0, 6, P.engine); eGlow(0, 0, 7);
+    }
+    // ---- gunship ----
+    function gunship(b, variant) {
+      var P = palette; var base = variant ? P.deck : P.hull;
+      b.boxFill(-1, 1, -1, 1, -3, 4, base); b.boxFill(-2, 2, 0, 0, -1, 2, P.hullDark);
+      b.boxFill(-1, 1, 2, 2, 0, 2, P.hullLight); b.add(0, 2, -1, P.gold); b.add(0, 1, -3, P.window);
+      b.add(0, 0, 5, P.engine); eGlow(0, 0, 6);
+      b.add(-2, 1, -1, P.red); b.add(2, 1, -1, P.red);
+    }
+    // ---- fighter ----
+    function fighter(b, variant) {
+      var P = palette; var base = variant ? P.gold : P.hullLight;
+      b.boxFill(0, 0, 0, 0, -2, 2, base); b.add(-1, 0, -1, base); b.add(1, 0, -1, base); b.add(0, 1, 0, P.hullDark); b.add(0, 0, -2, P.window); b.add(0, 0, 3, P.engine); eGlow(0, 0, 3.5);
+    }
+    // flagship at origin
+    voxelShip(flagship, 0, 0, 0, 0, 1.0);
+    // escorts
+    var destPos = [[-24, 8, -74], [26, 7, -78], [-44, -3, -100], [46, -2, -108], [-14, 14, -120], [16, 13, -124]];
+    destPos.forEach(function (p, i) { voxelShip(function (b) { destroyer(b, i % 2); }, p[0], p[1], p[2], (i % 2 ? -1 : 1) * 0.12, 1.25); });
+    var frigPos = [[-14, -9, -48], [16, -8, -50], [-30, 8, -58], [32, 9, -60], [-54, 3, -74], [56, 4, -78], [-36, -11, -88], [38, -10, -92], [-8, 11, -94], [10, 12, -98]];
+    frigPos.forEach(function (p, i) { voxelShip(function (b) { frigate(b, i % 2); }, p[0], p[1], p[2], (i % 3 - 1) * 0.1, 1.15); });
+    var gunPos = [[-9, 4, -30], [10, 4, -33], [-20, -6, -38], [22, -6, -40], [-34, 0, -46], [36, 1, -48], [-46, -8, -54], [48, -7, -56], [-26, 11, -50], [28, 11, -52], [-58, -2, -64], [60, -1, -66]];
+    gunPos.forEach(function (p, i) { voxelShip(function (b) { gunship(b, i % 2); }, p[0], p[1], p[2], (i % 2 ? -1 : 1) * 0.15, 1.3); });
+    var figPos = [[-16, 3, -42], [18, 3, -44], [-26, -2, -48], [28, -2, -50], [-10, 8, -44], [12, 8, -46], [-38, 6, -52], [40, 5, -54], [-20, -8, -40], [22, -8, -42], [-46, -5, -58], [48, -4, -60], [-6, 0, -36], [8, 0, -37]];
+    figPos.forEach(function (p, i) { voxelShip(function (b) { fighter(b, i % 2); }, p[0], p[1], p[2], (i % 3 - 1) * 0.2, 1.4); });
+
+    // ---------- build InstancedMeshes ----------
+    var voxGeo = new T.BoxGeometry(0.92, 0.92, 0.92);
+    function buildInstances(list, material) {
+      var mesh = new T.InstancedMesh(voxGeo, material, list.length); var dummy = new T.Object3D(), col = new T.Color();
+      list.forEach(function (v, i) { dummy.position.set(v.x, v.y, v.z); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); col.setHex(v.c); mesh.setColorAt(i, col); });
+      mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.frustumCulled = false; scene.add(mesh); return mesh;
+    }
+    var solidMat = new T.MeshLambertMaterial({ color: 0xffffff });
+    var glowMat = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    var solidMesh = buildInstances(solidList, solidMat);
+    var glowMesh = buildInstances(glowList, glowMat);
+    // engine glow halos (Points additive)
+    (function () {
+      var g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(enginePts), 3));
+      var mat = new T.PointsMaterial({ color: 0x7fe9ff, size: 7, sizeAttenuation: true, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
+      var pts = new T.Points(g, mat); scene.add(pts); window.__enginePts = pts;
+    })();
+
+    // ---------- asteroids (voxel clusters) ----------
+    var asteroidDefs = [
+      { x: 8, y: 5, z: -165, r: 11, hit: 46.2 }, { x: -26, y: -6, z: -195, r: 9, hit: 50.0 }, { x: 34, y: 9, z: -220, r: 12, hit: 53.6 }, { x: -8, y: 4, z: -260, r: 13, hit: 57.4 }
+    ];
+    var asteroids = [];
+    asteroidDefs.forEach(function (d, ai) {
+      var g = new T.Group(); g.position.set(d.x, d.y, d.z); scene.add(g);
+      var cubes = [];
+      var geo = new T.BoxGeometry(1, 1, 1);
+      for (var i = 0; i < 28; i++) {
+        var s = 1.1 + Math.random() * 2.2; var m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: i % 4 === 0 ? 0x8d7a66 : (i % 3 === 0 ? 0x6a5d50 : 0x7a6c5c) }));
+        var dir = new T.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+        var rad = Math.pow(Math.random(), 0.6) * d.r;
+        m.position.copy(dir.multiplyScalar(rad)); m.scale.setScalar(s); m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); g.add(m);
+        cubes.push({ m: m, base: m.position.clone(), vel: new T.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(6 + Math.random() * 16), rot: new T.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(2) });
+      }
+      var flash = new T.Mesh(new T.PlaneGeometry(46, 46), new T.MeshBasicMaterial({ map: glowTex("rgba(255,240,200,.95)", "rgba(255,150,70,.35)"), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); flash.position.set(d.x, d.y, d.z + 4); scene.add(flash);
+      asteroids.push({ g: g, cubes: cubes, flash: flash, def: d, baseRot: Math.random() * 6.28 });
+    });
+    function glowTex(c1, c2) { var cv = document.createElement("canvas"); cv.width = 128; cv.height = 128; var g = cv.getContext("2d"); var gr = g.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, c1); gr.addColorStop(0.4, c2); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new T.CanvasTexture(cv); }
+    // beams (one per asteroid hit)
+    var beams = [];
+    var beamGeo = new T.CylinderGeometry(0.5, 0.18, 1, 8, 1, true); beamGeo.rotateX(Math.PI / 2);
+    asteroidDefs.forEach(function (d, i) {
+      var bm = new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: i % 2 ? 0xffb46a : 0x7fe6ff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); scene.add(bm);
+      beams.push({ mesh: bm, def: d });
+    });
+    function positionBeam(bm, from, to) { var mid = new T.Vector3().addVectors(from, to).multiplyScalar(0.5); var len = from.distanceTo(to); bm.position.copy(mid); bm.scale.set(1, 1, len); bm.lookAt(to); }
+    // shield shell around flagship
+    var shield = new T.Mesh(new T.SphereGeometry(26, 28, 18), new T.MeshBasicMaterial({ color: 0x74d6ff, wireframe: true, transparent: true, opacity: 0.04, depthWrite: false })); shield.scale.set(1.15, 0.55, 1.35); shield.position.set(0, 2, -2); scene.add(shield);
+
+    // ---------- interiors at y = INT_Y ----------
+    function imat(c, opt) { opt = opt || {}; return new T.MeshLambertMaterial({ color: c, transparent: !!opt.t, opacity: opt.o === undefined ? 1 : opt.o, emissive: opt.e || 0x000000, emissiveIntensity: opt.ei === undefined ? 1 : opt.ei, side: opt.side || T.FrontSide }); }
+    function ibox(g, w, h, d, mat, x, y, z) { var m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; }
+    function ibasic(g, w, h, d, color, x, y, z) { var m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: color })); m.position.set(x, y, z); g.add(m); return m; }
+    function spaceWinTex() { var cv = document.createElement("canvas"); cv.width = 512; cv.height = 256; var g = cv.getContext("2d"); var gr = g.createLinearGradient(0, 0, 512, 256); gr.addColorStop(0, "#050a18"); gr.addColorStop(0.5, "#102146"); gr.addColorStop(1, "#1b1030"); g.fillStyle = gr; g.fillRect(0, 0, 512, 256); for (var i = 0; i < 240; i++) { g.fillStyle = "rgba(255,255,255," + (0.3 + Math.random() * 0.7) + ")"; g.fillRect(Math.random() * 512, Math.random() * 256, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6); } var r = g.createRadialGradient(380, 90, 4, 380, 90, 90); r.addColorStop(0, "rgba(255,200,140,.55)"); r.addColorStop(1, "rgba(255,200,140,0)"); g.fillStyle = r; g.fillRect(280, 0, 220, 200); return new T.CanvasTexture(cv); }
+    // === Bridge ===
+    var bridge = new T.Group(); bridge.position.set(0, INT_Y, 0); scene.add(bridge);
+    ibox(bridge, 30, 0.5, 46, imat(0x2a3646), 0, -0.25, 0);
+    ibox(bridge, 30, 0.4, 46, imat(0x1b2533), 0, 10.2, 0);
+    ibox(bridge, 0.5, 10, 46, imat(0x243142), -15, 5, 0); ibox(bridge, 0.5, 10, 46, imat(0x243142), 15, 5, 0);
+    ibox(bridge, 30, 10, 0.5, imat(0x1d2837), 0, 5, 23);
+    var win = new T.Mesh(new T.PlaneGeometry(26, 8.5), new T.MeshBasicMaterial({ map: spaceWinTex() })); win.position.set(0, 5.2, -23); bridge.add(win);
+    // window frame bars
+    for (var wx2 = -12; wx2 <= 12; wx2 += 6) ibox(bridge, 0.3, 8.8, 0.3, imat(0x3a4a5e), wx2, 5.2, -22.7);
+    ibox(bridge, 26, 0.3, 0.3, imat(0x3a4a5e), 0, 6.8, -22.7);
+    // overhead light strips
+    for (var lz = -16; lz <= 16; lz += 8) ibasic(bridge, 10, 0.16, 0.5, 0xcfe9ff, 0, 9.9, lz);
+    // consoles rows
+    function consoleRow(z, flip) { for (var cx = -10; cx <= 10; cx += 4) { if (Math.abs(cx) < 2) continue; var cg = new T.Group(); cg.position.set(cx, 0, z); bridge.add(cg); ibox(cg, 2.6, 1.1, 1.3, imat(0x33455b), 0, 0.55, 0); var scr = ibox(cg, 2.2, 0.8, 0.1, new T.MeshBasicMaterial({ color: cx % 8 === 0 ? 0x7fe6ff : (cx < 0 ? 0x8fffc4 : 0xffc978) }), 0, 1.5, flip ? -0.1 : 0.1); scr.rotation.x = flip ? 0.32 : -0.32; ibox(cg, 1.3, 1.6, 1.3, imat(0x2b3a4e), 0, 0.8, flip ? 1.2 : -1.2); } }
+    consoleRow(-9, true); consoleRow(4, true);
+    // central holo table
+    ibox(bridge, 5.5, 0.5, 4.5, imat(0x33455b), 0, 1.0, 7); ibox(bridge, 4.2, 0.9, 3.2, imat(0x1e2a3a), 0, 0.45, 7);
+    var holo = new T.Group(); holo.position.set(0, 2.0, 7); bridge.add(holo);
+    var holoCore = new T.Mesh(new T.IcosahedronGeometry(0.9, 1), new T.MeshBasicMaterial({ color: 0x7fe6ff, wireframe: true, transparent: true, opacity: 0.85 })); holoCore.position.y = 1.0; holo.add(holoCore);
+    var holoRing = new T.Mesh(new T.TorusGeometry(1.5, 0.04, 6, 40), new T.MeshBasicMaterial({ color: 0xffd27a })); holoRing.rotation.x = Math.PI / 2; holoRing.position.y = 1.0; holo.add(holoRing);
+    var holoBeam = new T.Mesh(new T.CylinderGeometry(0.12, 1.35, 1.6, 16, 1, true), new T.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.10, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); holoBeam.position.y = 0.9; holo.add(holoBeam);
+    var bLight = new T.PointLight(0x8fdcff, 1.3, 40, 2); bLight.position.set(0, 7, -6); bridge.add(bLight);
+    var bLight2 = new T.PointLight(0xffcf8a, 0.7, 26, 2); bLight2.position.set(0, 3, 8); bridge.add(bLight2);
+    // === Reactor atrium ===
+    var reactor = new T.Group(); reactor.position.set(240, INT_Y, 0); scene.add(reactor);
+    ibox(reactor, 42, 0.6, 42, imat(0x1a2432), 0, -0.3, 0);
+    for (var rr = 0; rr < 4; rr++) { var ring = new T.Mesh(new T.TorusGeometry(8 + rr * 3.6, 0.35, 8, 40), imat(0x2c3b4f)); ring.rotation.x = Math.PI / 2; ring.position.y = 2.5 + rr * 1.6; reactor.add(ring); }
+    for (var st = 0; st < 8; st++) { var ang = st / 8 * Math.PI * 2; var strut = ibox(reactor, 0.7, 14, 0.7, imat(0x2b3a4d), Math.cos(ang) * 10, 7, Math.sin(ang) * 10); }
+    var coreM = new T.Mesh(new T.CylinderGeometry(1.8, 2.2, 16, 24), new T.MeshBasicMaterial({ color: 0x8fe9ff })); coreM.position.y = 8; reactor.add(coreM);
+    var coreGlow = new T.Mesh(new T.CylinderGeometry(3.1, 3.4, 16, 24, 1, true), new T.MeshBasicMaterial({ color: 0x54c9ff, transparent: true, opacity: 0.25, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); coreGlow.position.y = 8; reactor.add(coreGlow);
+    var coreRings = []; [2.6, 5.5, 9, 12.5].forEach(function (ry, i) { var cr = new T.Mesh(new T.TorusGeometry(3.6 + (i % 2) * 0.8, 0.16, 8, 36), new T.MeshBasicMaterial({ color: 0x8fe9ff })); cr.rotation.x = Math.PI / 2; cr.position.y = ry; reactor.add(cr); coreRings.push(cr); });
+    var rLight = new T.PointLight(0x66d4ff, 2.0, 60, 2); rLight.position.set(0, 8, 0); reactor.add(rLight);
+    for (var el = 0; el < 6; el++) { var a2 = el / 6 * Math.PI * 2; var eng = ibox(reactor, 0.9, 9, 0.9, imat(0x34465b), Math.cos(a2) * 17, 7.5, Math.sin(a2) * 17); }
+    // === Hangar ===
+    var hangar = new T.Group(); hangar.position.set(480, INT_Y, 0); scene.add(hangar);
+    ibox(hangar, 20, 0.5, 72, imat(0x28323f), 0, -0.25, 0); ibox(hangar, 20, 0.5, 72, imat(0x1a2330), 0, 10.2, 0);
+    ibox(hangar, 0.5, 10.5, 72, imat(0x222f3f), -10, 5, 0); ibox(hangar, 0.5, 10.5, 72, imat(0x222f3f), 10, 5, 0);
+    ibox(hangar, 20, 10.5, 0.5, imat(0x1c2736), 0, 5, 36);
+    for (var hz = -30; hz <= 30; hz += 7.5) { ibox(hangar, 20, 0.55, 0.6, imat(0x34465c), 0, 9.5, hz); ibasic(hangar, 20, 0.12, 0.25, 0xbfe6ff, 0, 9.1, hz); }
+    for (var hf = -30; hf <= 30; hf += 2) { for (var sgn = -1; sgn <= 1; sgn += 2) { var stp = new T.Mesh(new T.PlaneGeometry(4.4, 0.35), new T.MeshBasicMaterial({ color: sgn > 0 ? 0x7fe6ff : 0xffc46b, transparent: true, opacity: 0.6 })); stp.rotation.x = -Math.PI / 2; stp.position.set(sgn * 4.4, 0.03, hf); hangar.add(stp); } }
+    // parked craft (simple voxel-ish ships)
+    for (var pf = 0; pf < 6; pf++) { var fg = new T.Group(); fg.position.set(pf % 2 ? 6.4 : -6.4, 0.9, -26 + Math.floor(pf / 2) * 22); hangar.add(fg); ibox(fg, 2.4, 0.9, 5.5, imat(0x7f93a8), 0, 0, 0); ibox(fg, 5.6, 0.35, 1.8, imat(0x64788d), 0, 0, 0.8); ibox(fg, 1.2, 0.9, 1.8, imat(0x5b6f84), 0, 0.9, 0.3); ibox(fg, 0.7, 0.35, 0.2, new T.MeshBasicMaterial({ color: 0x8fe9ff }), 0, 0.3, -2.8); if (pf % 2) fg.rotation.y = 0.15; else fg.rotation.y = -0.15; }
+    var hLight = new T.PointLight(0xbfe4ff, 1.6, 60, 2); hLight.position.set(0, 8, 0); hangar.add(hLight);
+    var hLight2 = new T.PointLight(0xffc777, 1.0, 45, 2); hLight2.position.set(0, 5, -30); hangar.add(hLight2);
+    // === Energy corridor ===
+    var corridor = new T.Group(); corridor.position.set(720, INT_Y, 0); scene.add(corridor);
+    ibox(corridor, 7, 0.4, 56, imat(0x1f2a38), 0, -0.2, 0); ibox(corridor, 7, 0.4, 56, imat(0x17202c), 0, 5.2, 0);
+    ibox(corridor, 0.4, 5.4, 56, imat(0x263446), -3.2, 2.5, 0); ibox(corridor, 0.4, 5.4, 56, imat(0x263446), 3.2, 2.5, 0);
+    for (var cz = -26; cz <= 26; cz += 4) {
+      var arch = new T.Mesh(new T.TorusGeometry(3.2, 0.22, 6, 20, Math.PI), imat(0x3b5067)); arch.position.set(0, 2.6, cz); corridor.add(arch);
+      for (var sgn2 = -1; sgn2 <= 1; sgn2 += 2) { var slot = ibasic(corridor, 0.12, 1.5, 1.3, (cz / 4) % 2 ? 0x7fe6ff : 0xffc46b, sgn2 * 3.0, 2.2, cz); }
+    }
+    ibox(corridor, 3.4, 3.0, 0.4, imat(0x2f4258), 0, 2.2, -27); ibox(corridor, 2.2, 2.0, 0.3, new T.MeshBasicMaterial({ color: 0xbfe9ff }), 0, 2.2, -26.8);
+    var cLight = new T.PointLight(0x8fdcff, 1.2, 35, 2); cLight.position.set(0, 3.5, 0); corridor.add(cLight);
+
+    // ---------- fade & chapter ----------
+    var fadeEl = document.getElementById("fade"), chapEl = document.getElementById("chap");
+    function fadeAt(t) {
+      var cuts = [[12.0, 12.5, 13.3, 14.0], [20.6, 21.0, 21.6, 22.0], [28.6, 29.0, 29.6, 30.0], [35.6, 36.0, 36.6, 37.0], [41.6, 42.2, 42.8, 44.0]];
+      var a = 0;
+      cuts.forEach(function (c) { if (t >= c[0] && t < c[1]) a = Math.max(a, (t - c[0]) / (c[1] - c[0])); else if (t >= c[1] && t <= c[2]) a = 1; else if (t > c[2] && t <= c[3]) a = Math.max(a, 1 - (t - c[2]) / (c[3] - c[2])); });
+      if (t > 69.4) a = Math.max(a, (t - 69.4) / 0.6);
+      return Math.min(1, a);
+    }
+    function chapterAt(t) { if (t < 12) return "01 · 舰队巡航"; if (t < 22) return "02 · 舰桥"; if (t < 30) return "03 · 反应堆中庭"; if (t < 37) return "04 · 机库"; if (t < 44) return "05 · 能量走廊"; return "06 · 主炮齐射"; }
+
+    // ---------- camera timeline ----------
+    var tmpV = new T.Vector3();
+    function setCamera(t) {
+      if (t < 12) {
+        var u = t / 12; var e = u * u * (3 - 2 * u);
+        camera.position.set(58 - 40 * e + Math.sin(t * 0.5) * 2, 26 - 17 * e + Math.sin(t * 0.7) * 1.5, 88 - 66 * e);
+        camera.lookAt(0, 2, -30 - 22 * e); camera.fov = 52;
+      } else if (t < 22) {
+        var v = Math.max(0, Math.min(1, (t - 14) / 7)); var ev = v * v * (3 - 2 * v);
+        camera.position.set(Math.sin(v * 2.2) * 1.2, INT_Y + 2.9, 16 - ev * 7.5); camera.lookAt(0, INT_Y + 3.0, -14); camera.fov = 58;
+      } else if (t < 30) {
+        var w = Math.max(0, Math.min(1, (t - 22) / 7)); var ang = -0.8 + w * 2.1; var rad = 15 - w * 3;
+        camera.position.set(240 + Math.cos(ang) * rad, INT_Y + 9.6 - w * 2.2, Math.sin(ang) * rad + 3); camera.lookAt(240, INT_Y + 5.4, 0); camera.fov = 60;
+      } else if (t < 37) {
+        var h = Math.max(0, Math.min(1, (t - 30) / 6)); var ease = h * h * (3 - 2 * h);
+        camera.position.set(480 + Math.sin(h * 5) * 1.4, INT_Y + 3.3 + Math.sin(h * 6) * 0.35, 32 - ease * 52); camera.lookAt(480 + Math.sin(h * 5) * 1.2, INT_Y + 3.4, camera.position.z - 22); camera.fov = 56;
+      } else if (t < 44) {
+        var k = Math.max(0, Math.min(1, (t - 37) / 5)); var ez = k * k * (3 - 2 * k);
+        camera.position.set(720, INT_Y + 2.6, 26 - ez * 46); camera.lookAt(720, INT_Y + 2.5, camera.position.z - 20); camera.fov = 58;
+      } else {
+        var b = Math.max(0, Math.min(1, (t - 44) / 18));
+        camera.position.set(36 - 20 * b, 13 - 4 * b + Math.sin(t * 0.35) * 0.6, 30 - 14 * b);
+        camera.lookAt(-4 + b * 4, 4, -170); camera.fov = 46;
+      }
+      camera.updateProjectionMatrix();
+    }
+
+    // ---------- per-frame scene animation (deterministic in t) ----------
+    function updateWorld(t) {
+      // engine halo pulse
+      if (window.__enginePts) { window.__enginePts.material.opacity = 0.7 + Math.sin(t * 5.2) * 0.18; window.__enginePts.material.size = 6 + Math.sin(t * 3.7) * 1.4 + (t > 44 && t < 62 ? 2.2 : 0); }
+      // glow voxel pulse via material color
+      glowMat.color.setHSL(0.54, 0.35, 0.78 + Math.sin(t * 2.3) * 0.06);
+      // shield
+      var sh = 0.03 + 0.015 * Math.sin(t * 1.7); if (t > 57.2 && t < 59.4) sh = 0.03 + Math.max(0, 1 - Math.abs(t - 58.2) / 1.0) * 0.34; if (t > 44 && t < 62) sh += 0.02;
+      shield.material.opacity = sh; shield.rotation.y = t * 0.12;
+      // asteroids & flashes & beams
+      asteroids.forEach(function (a, i) {
+        var d = a.def; var dt = t - d.hit;
+        if (dt < 0) {
+          a.g.visible = true; a.g.position.set(d.x, d.y, d.z); a.g.rotation.set(Math.sin(t * 0.2 + i) * 0.15, t * 0.12 + i, Math.cos(t * 0.17 + i) * 0.1);
+          a.cubes.forEach(function (c) { c.m.position.copy(c.base); c.m.rotation.x += 0; });
+          a.flash.material.opacity = 0;
+        } else {
+          a.g.visible = dt < 3.2; a.flash.material.opacity = Math.max(0, 1 - dt / 1.4) * 0.95; a.flash.scale.setScalar(0.4 + dt * 1.7);
+          a.cubes.forEach(function (c, ci) {
+            var dr = 1 - Math.exp(-dt * 1.1);
+            c.m.position.set(c.base.x + c.vel.x * dt * (0.5 + dr), c.base.y + c.vel.y * dt * (0.5 + dr), c.base.z + c.vel.z * dt * (0.5 + dr));
+            c.m.rotation.set(c.m.rotation.x + 0, c.m.rotation.y + c.rot.y * 0.02, c.m.rotation.z + c.rot.z * 0.02);
+            var sc = (1 - Math.max(0, (dt - 2.2) / 1.0)); if (sc < 0.1) sc = 0.1; c.m.scale.setScalar(Math.min(1, sc) * (1 + (ci % 3) * 0.25));
+          });
+        }
+        // beam
+        var bm = beams[i]; var bt = t - (d.hit - 0.35);
+        if (bt >= 0 && bt < 0.65) {
+          bm.mesh.visible = true; bm.mesh.material.opacity = Math.max(0, 1 - bt / 0.65) * 0.95;
+          positionBeam(bm.mesh, new T.Vector3(0, 6, -34), new T.Vector3(d.x, d.y, d.z));
+          bm.mesh.material.color.setHex(i % 2 ? 0xffb46a : 0x7fe6ff); bm.mesh.scale.x = 0.6 + Math.sin(bt * 40) * 0.15;
+        } else { bm.mesh.visible = false; }
+      });
+      // interior animation
+      holo.rotation.y = t * 0.5; holoCore.rotation.y = t * 0.8; holoRing.rotation.z = t * 0.4;
+      coreRings.forEach(function (cr, i) { cr.rotation.z = t * (0.4 + i * 0.13) * (i % 2 ? -1 : 1); cr.position.y = [2.6, 5.5, 9, 12.5][i] + Math.sin(t * 1.2 + i) * 0.35; });
+      coreGlow.material.opacity = 0.2 + Math.sin(t * 2.6) * 0.08; rLight.intensity = 1.9 + Math.sin(t * 2.6) * 0.5;
+    }
+
+    // ---------- render loop ----------
+    var start = performance.now(), paused = false, curT = 0;
+    function renderAt(t) {
+      curT = t;
+      setCamera(t); updateWorld(t);
+      fadeEl.style.opacity = fadeAt(t).toFixed(3);
+      var chap = chapterAt(t); if (chapEl.textContent !== chap) chapEl.textContent = chap;
+      renderer.render(scene, camera);
+    }
+    window.addEventListener("resize", function () { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+    window.addEventListener("keydown", function (e) { if (e.code === "Space") { e.preventDefault(); paused = !paused; start = performance.now() - curT * 1000; } });
+    window.__starship = {
+      time: function () { return curT; }, seek: function (t) { paused = true; start = performance.now() - t * 1000; renderAt(((t % DUR) + DUR) % DUR); }, resume: function () { paused = false; start = performance.now() - curT * 1000; }, count: function () { return solidList.length + glowList.length; }
+    };
+    function loop(now) {
+      requestAnimationFrame(loop);
+      var t = ((now - start) / 1000) % DUR; if (!paused) renderAt(t);
+    }
+    setTimeout(function () { document.getElementById("loading").style.opacity = "0"; }, 600);
+    renderAt(2.0);
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
